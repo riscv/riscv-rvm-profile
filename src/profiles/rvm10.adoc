@@ -18,9 +18,9 @@ RVM10 reflects the current state of the RISC-V ISA and the needs of
 mid-range and high-end embedded applications in industrial control, motor
 drives, automotive ECUs, IoT gateways, and similar workloads.
 
-This initial version of the RVM10 family specifies only unprivileged
-ISA features (RVM10U32).  ISA features for supervisor-mode execution
-are planned for a subsequent phase that will define RVM10S32.
+The RVM10 family has two profiles, ratified together: RVM10U32
+specifies the unprivileged ISA features, and RVM10S32 specifies the
+ISA features available to supervisor-mode execution.
 Machine-mode behavior, interrupt handling and other platform-specific
 requirements are defined in the companion microcontroller subsystem
 specification, not in this profile.
@@ -83,47 +83,15 @@ NOTE: PAUSE is a HINT, so implementations are allowed to treat it as a
 NOP.  Its presence in the mandatory set signals that implementations
 should optimise spin-wait behaviour where practical.
 
-- extlink:zicbop[] Cache-block prefetch operations.
-
-NOTE: These are hints, so implementations are allowed to treat them as
-NOPs.  Zero gate cost on implementations without caches.
-
-- extlink:zicbom[] Cache-block management operations (clean, flush,
-  invalidate).  Required for correct data visibility between the CPU
-  and non-coherent agents such as DMA controllers and peripheral
-  engines.  The instructions must be supported on all memory regions
-  with cacheable and coherent PMAs, and must not raise an exception on
-  such regions.
-
-NOTE: This profile does not require an implementation to have caches.
-The requirement is expressed against memory attributes rather than
-against the presence of a cache, so an implementation without caches
-satisfies it: with no cached copies to write back or invalidate, the
-architectural effect of a clean, flush or invalidate operation is
-already achieved.  Software can therefore issue cache management
-operations unconditionally on any compliant implementation.
-
-- extlink:zicboz[] Cache-block zero operations.  Provides fast zeroing
-  of memory regions, avoiding the read-for-ownership overhead of store
-  loops.
-
-NOTE: Unlike the other cache-block operations, ext:zicboz[] has an
-architectural effect on memory: `cbo.zero` stores zeroes to the
-addressed block.  It is not a hint and cannot be implemented as a NOP,
-including on implementations without caches, where it is realised as a
-store of zeroes to the block.
-
 - extlink:zicntr[] Base counters and timers (`cycle`, `time`,
   `instret`).
 
 NOTE: Real-time software uses these counters to measure execution
 time, for example the length of critical sections and task switches.
 
-==== RVM10U32 Optional Extensions
+- extlink:zihpm[] Hardware performance counters.
 
-NOTE: The optional-extensions set for RVM10U32 is still under TG
-discussion.  The subsections below define the structural categories;
-individual options will be added as the draft matures.
+==== RVM10U32 Optional Extensions
 
 ===== Localized Options
 
@@ -143,6 +111,11 @@ instruction on RV32, which helps code that works with 64-bit integers
 or with double-precision values held in integer registers.  They are
 listed as development options because they are expected to become
 mandatory in a later RVM profile.
+
+- ext:zibi[] Branch with immediate.
+
+NOTE: ext:zibi[] is listed as a development option because it is
+expected to become mandatory in a later RVM profile.
 
 ===== Expansion Options
 
@@ -170,6 +143,51 @@ hardware floating point are both conformant, and toolchains know
 precisely which variant they target.  Where ext:f[] is present,
 ext:zce[] includes ext:zcf[] as stated above.
 
+- extlink:zfinx[] Single-precision floating-point in integer registers.
+
+NOTE: ext:zfinx[] cannot be implemented together with ext:f[].
+
+- extlink:zicbop[] Cache-block prefetch operations.
+
+NOTE: These are hints, so implementations are allowed to treat them as
+NOPs.  Zero gate cost on implementations without caches.
+
+- extlink:zicbom[] Cache-block management operations (clean, flush,
+  invalidate).  Required for correct data visibility between the CPU
+  and non-coherent agents such as DMA controllers and peripheral
+  engines.  The instructions must be supported on all memory regions
+  with cacheable and coherent PMAs, and must not raise an exception on
+  such regions.
+
+NOTE: This profile does not require an implementation to have caches.
+The requirement is expressed against memory attributes rather than
+against the presence of a cache, so an implementation without caches
+satisfies it: with no cached copies to write back or invalidate, the
+architectural effect of a clean, flush or invalidate operation is
+already achieved.  Software can therefore issue cache management
+operations unconditionally on any implementation that provides
+ext:zicbom[].
+
+- extlink:zicboz[] Cache-block zero operations.  Provides fast zeroing
+  of memory regions, avoiding the read-for-ownership overhead of store
+  loops.
+
+NOTE: Unlike the other cache-block operations, ext:zicboz[] has an
+architectural effect on memory: `cbo.zero` stores zeroes to the
+addressed block.  It is not a hint and cannot be implemented as a NOP,
+including on implementations without caches, where it is realised as a
+store of zeroes to the block.
+
+- extlink:zic64b[] Cache blocks must be 64 bytes in size, naturally
+  aligned in the address space.
+
+NOTE: The cache-block operations are expansion options because many
+microcontrollers in the target range have no data cache.  The
+microcontroller subsystem specification makes them mandatory in
+configurations with caches and fixes the cache-block size per
+configuration at 32 or 64 bytes.  ext:zic64b[] names the 64-byte
+case.  The 32-byte case has no named extension yet.
+
 ===== Transitory Options
 
 There are no transitory options in RVM10U32.
@@ -181,8 +199,152 @@ exceptions on attempts to execute unimplemented opcodes.
 
 === RVM10S32 Profile
 
-NOTE: RVM10S32 is a placeholder for the supervisor-mode profile and is
-not specified in this draft.  Its mandatory and optional extensions
-are subject to TG discussion.
+The RVM10S32 profile specifies the ISA features available to a
+supervisor-mode execution environment in 32-bit microcontroller-class
+processors.  RVM10S32 is based on privileged architecture version
+1.13.
+
+The supervisor-mode software may be a real-time operating system or
+another kernel, with its tasks in user mode.  With the hypervisor
+option, it may be a type-1 hypervisor with its guests in virtual
+supervisor and virtual user mode.  RVM10S32 parts have no address
+translation.  Memory is protected by regions.
+
+NOTE: A part without supervisor mode can comply with RVM10U32 but not
+with RVM10S32.
+
+==== RVM10S32 Mandatory Base
+
+RV32I is the mandatory base ISA for RVM10S32 and is little-endian.
+The `ECALL` instruction operates as per the unprivileged architecture
+specification.  An `ECALL` in user mode causes a contained trap to
+supervisor mode.  An `ECALL` in supervisor mode causes a requested
+trap to the execution environment.
+
+NOTE: Which other exceptions and which interrupts reach supervisor
+mode depends on trap delegation and on the interrupt controller of the
+configuration.  The microcontroller subsystem specification defines
+both, and the interface to machine mode.
+
+NOTE: Misaligned loads and stores might not be supported, as in
+RVM10U32.  Software should not assume that a misaligned access will
+work or that it will trap.
+
+NOTE: The cache-block operations, where implemented, can be used in
+supervisor mode when the execution environment enables them through
+`menvcfg`.  Supervisor mode enables them for user mode through
+`senvcfg`.
+
+==== RVM10S32 Mandatory Extensions
+
+The following unprivileged extensions are mandatory:
+
+- The RVM10S32 mandatory unprivileged extensions include all the
+mandatory unprivileged extensions in RVM10U32.
+
+The following privileged extensions are mandatory:
+
+- *Ss1p13*  Supervisor architecture version 1.13.
+
+- <<svbare,**Svbare**>> The `satp` mode Bare must be supported.
+
+NOTE: No other `satp` mode is required, so Bare is the only mode
+software can rely on.
+
+- <<sstvecd,**Sstvecd**>> `stvec.MODE` must be capable of holding the
+  value 0 (Direct).  When `stvec.MODE=Direct`, `stvec.BASE` must be
+  capable of holding any valid four-byte-aligned address.
+
+NOTE: Direct mode is required in every configuration, whichever
+interrupt controller it uses.  Further `stvec` modes come with the
+interrupt controller of the configuration.
+
+- <<sstvala,**Sstvala**>> `stval` must be written with the faulting
+  address for load, store and instruction access-fault and misaligned
+  exceptions, for exceptions raised by Sspmp, and for breakpoint
+  exceptions that are defined to write an address to `stval`, other
+  than those caused by execution of the `EBREAK` or `C.EBREAK`
+  instructions.  For illegal-instruction exceptions, and for
+  virtual-instruction exceptions where Sha is implemented, `stval`
+  must be written with the faulting instruction.
+
+NOTE: Sspmp reports its violations with exception codes 12, 13 and
+15.
+
+- <<Sstc,**Sstc**>> Supervisor-mode timer interrupts.
+
+NOTE: The kernel tick does not trap to machine mode.  The execution
+environment enables `stimecmp` through `menvcfg.STCE`.
+
+- <<ssstrict,**Ssstrict**>> No non-conforming extensions are present.
+  Attempts to execute unimplemented opcodes or access unimplemented
+  CSRs in the standard or reserved encoding spaces raise an illegal
+  instruction exception that results in a contained trap to the
+  supervisor-mode trap handler.
+
+NOTE: Ssstrict does not prescribe behavior for the custom encoding
+spaces or CSRs.
+
+NOTE: Ssstrict applies to the execution environment claiming to be
+RVM10S32-compatible, with or without the hypervisor extension.  It
+does not apply to guest virtual machines run by a hypervisor.
+
+==== RVM10S32 Optional Extensions
+
+RVM10S32 has the same unprivileged options as RVM10U32.
+
+The privileged options in RVM10S32 are listed in the following
+sections.
+
+===== Localized Options
+
+There are no privileged localized options in RVM10S32.
+
+===== Development Options
+
+There are no privileged development options in RVM10S32.
+
+===== Expansion Options
+
+- *Sspmp* Supervisor-mode physical memory protection.
+
+NOTE: Sspmp protects tasks from each other without address
+translation.  It requires Sscsrind and writable `sstatus.SUM` and
+`sstatus.MXR`.  Whether a configuration requires it, and with how many
+regions, is decided in the microcontroller subsystem specification.
+
+- <<sscounterenw,**Sscounterenw**>> For any `hpmcounter` that is not
+  read-only zero, the corresponding bit in `scounteren` must be
+  writable.
+
+NOTE: Sscounterenw is mandatory in RVA23S64.  It is an expansion
+option here so that a configuration of the microcontroller subsystem
+specification can require it.
+
+- <<Sscofpmf,**Sscofpmf**>> Count overflow and mode-based filtering.
+
+- <<ssdbltrp,**Ssdbltrp**>> Double trap.
+
+- *Sdtrig* Debug triggers.
+
+NOTE: The number of triggers is set per configuration in the
+microcontroller subsystem specification.
+
+- <<sha,**Sha**>> The augmented hypervisor extension, with one
+  constraint: only the Bare mode of `vsatp` and `hgatp` is required.
+
+NOTE: Sha is the route for type-1 hypervisors on RVM10 parts.  Guests
+are separated by memory regions, not by address translation.  The
+ratified hypervisor extension requires Sv32 on RV32, so the constraint
+needs a named extension that lifts that requirement.  The SPMP
+specification names Shbare for this purpose; it is not yet defined.
+
+===== Transitory Options
+
+There are no privileged transitory options in RVM10S32.
+
+==== RVM10S32 Recommendations
+
+There are no further recommendations in RVM10S32.
 
 //
