@@ -113,7 +113,7 @@ BulkNormalizedDotProduct(A[n], B[n]) {
     // determining maximum reference exponent
     for i in 0 to n - 1
         // extracting A[i] and B[i]'s encoded exponents
-        // (which are also used as reference exponents for product aligment)
+        // (which are also used as reference exponents for product alignment)
         let A_i_exp = (A[i] >> m_l) & maskExpLHS
         let B_i_exp = (B[i] >> m_r) & maskExpRHS
         let A_i_mant = (A[i] & maskMantLHS)
@@ -130,10 +130,10 @@ BulkNormalizedDotProduct(A[n], B[n]) {
         let prod_isZero = A_i_isZero || B_i_isZero
 
         // detecting corner cases
-        let A_i_isInf = (A_i_exp == maskExp) && (A_i_mant == 0)
-        let B_i_isInf = (B_i_exp == maskExp) && (B_i_mant == 0)
-        let A_i_isNaN = (A_i_exp == maskExp) && (A_i_mant != 0)
-        let B_i_isNaN = (B_i_exp == maskExp) && (B_i_mant != 0)
+        let A_i_isInf = (A_i_exp == maskExpLHS) && (A_i_mant == 0)
+        let B_i_isInf = (B_i_exp == maskExpRHS) && (B_i_mant == 0)
+        let A_i_isNaN = (A_i_exp == maskExpLHS) && (A_i_mant != 0)
+        let B_i_isNaN = (B_i_exp == maskExpRHS) && (B_i_mant != 0)
         let A_i_isSNaN = A_i_isNaN && (A_i_mant & (1 << (m_l - 1))) == 0
         let B_i_isSNaN = B_i_isNaN && (B_i_mant & (1 << (m_r - 1))) == 0
 
@@ -208,9 +208,10 @@ BulkNormalizedDotProduct(A[n], B[n]) {
     let resExp = accumulator == 0 ? 0 : ((maxExp + o + 1 - lzc) - prodOpBias + res_bias)
     let unroundedSig = (accAbs << lzc) >> (g + o + 1)
     let rawJamMask = (1 << (g + o + 1)) - 1
-    let jamMask = (rawJamMask >> (lzc > (g + o + 1) ? 0 : (g + o + 1 - lzc)))
+    let jamMaskShift = (lzc > (g + o + 1)) ? (g + o + 1) : lzc
+    let jamMask = rawJamMask >> jamMaskShift
 
-    let jamSig = ((accAbs << lzc) & jamMask) != 0
+    let jamSig = (accAbs & jamMask) != 0
     let roundedSig = unroundedSig | (jamSig ? 1 : 0)
 
     if (accAbs == 0) {
@@ -230,9 +231,10 @@ BulkNormalizedDotProduct(A[n], B[n]) {
         } else {
             // denormalization and final round-to-odd
             // (of bits discarded during denormalization)
-            let denormalizedSig = accAbs >> (q - 1 + resExp)
-            let discardedMask = ((1 << (q - 1)) - 1) >> (q - 1 + resExp)
-            let discardedBits = accAbs & discardedMask
+            let denormShift = -resExp
+            let denormalizedSig = (accAbs << lzc) >> (g + o + 1 + 1 + denormShift)
+            let discardedMask = (1 << (g + o + 1 + 1 + denormShift)) - 1
+            let discardedBits = (accAbs << lzc) & discardedMask
             let forceLSB =  (discardedBits != 0 ? 1 : 0)
             return (accSign << (q + f - 1)) | denormalizedSig | forceLSB
         }
@@ -242,7 +244,7 @@ BulkNormalizedDotProduct(A[n], B[n]) {
 
 Note:: In the current specification the most significant bit of the max product has a weight of `max_exp + 1`, which means that there are `q-2+g` fractional bits in the max product. `g` could be increased to `ceil(log2(n)) + 1` to ensure the number of fractional bits is at least `q-1` (identical to the output format). Numerical impacts of the value of `g` have not been evaluated.
 
-Note:: Any one of the `p_l + p_r` bits of the max product can be its leading bit due to leading zeros in subnormal inputs. It is also possible for the maximum product to have more leading zeros than the other products (including when product alignment is taken into account). This is discussed in more detailed in the next section <<#RVBNAReferenceExponent>>.
+Note:: Any one of the `p_l + p_r` bits of the max product can be its leading bit due to leading zeros in subnormal inputs. It is also possible for the maximum product to have more leading zeros than the other products (including when product alignment is taken into account). This is discussed in more detail in the next section <<#RVBNAReferenceExponent>>.
 
 Note:: The RVBNA pseudocode assumes that operands are represented in the IEEE 754-2008 binary encoding, but this is not actually a requirement of RVBNA.
 The pseudocode can easily be generalized to other floating-point encodings (e.g. Open Compute OFP formats).
@@ -273,7 +275,7 @@ Note:: The **reference exponent** may differ from the product exponent (with the
 
 ==== Rounding modes
 
-For floating-point dot product operations, RVBNA only supports rounding-to-odd (RTO) with some specificites (see <<#RVBNARTO>>).
+For floating-point dot product operations, RVBNA only supports rounding-to-odd (RTO) with some specifics (see <<#RVBNARTO>>).
 
 For floating-point multiply operations, RVBNA supports all the rounding modes mandated by the **F** extension.
 

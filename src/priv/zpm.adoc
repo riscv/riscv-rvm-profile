@@ -3,11 +3,11 @@
 
 ==== Introduction
 
-[#norm:pm_ignore_upper_bits]#RISC-V Pointer Masking (PM) is a feature that, when enabled, causes the CPU to ignore the upper bits of the effective address# (these terms will be defined more precisely in the Background section). This allows these bits to be used in whichever way the application chooses. The version of the extension being described here specifically targets **tag checks**: When an address is accessed, the tag stored in the masked bits can be compared against a range-based tag. This is used for dynamic safety checkers such as HWASAN cite:[HWASAN]. [#norm:pm_all_priv_modes]#Such tools can be applied in all privilege modes (U, S, and M).#
+[#norm:pm_ignore_upper_bits]#RISC-V Pointer Masking (PM) is a feature that, when enabled, causes the CPU to ignore the upper bits of the effective address# (these terms will be defined more precisely in the Background section). This allows these bits to be used in whichever way the application chooses. The version of the extension being described here specifically targets **tag checks**: When an address is accessed, the tag stored in the masked bits can be compared against a range-based tag. This is used for dynamic safety checkers such as HWASAN cite:[HWASAN]. Such tools can be applied in all privilege modes (U, S, and M).
 
 HWASAN leverages tags in the upper bits of the address to identify memory errors such as use-after-free or buffer overflow errors. By storing a *pointer tag* in the upper bits of the address and checking it against a *memory tag* stored in a side table, it can identify whether a pointer is pointing to a valid location. Doing this without hardware support introduces significant overheads since the pointer tag needs to be manually removed for every conventional memory operation. Pointer masking support reduces these overheads.
 
-Pointer masking only adds the ability to ignore pointer tags during regular memory accesses. [#norm:pm_tag_check_impl]#The tag checks themselves can be implemented in software or hardware.# If implemented in software, pointer masking still provides performance benefits since non-checked accesses do not need to transform the address before every memory access. Hardware implementations are expected to provide even larger benefits due to performing tag checks out-of-band and hardening security guarantees derived from these checks. We anticipate that future extensions may build on pointer masking to support this functionality in hardware.
+Pointer masking only adds the ability to ignore pointer tags during regular memory accesses. The tag checks themselves can be implemented in software or hardware. If implemented in software, pointer masking still provides performance benefits since non-checked accesses do not need to transform the address before every memory access. Hardware implementations are expected to provide even larger benefits due to performing tag checks out-of-band and hardening security guarantees derived from these checks. We anticipate that future extensions may build on pointer masking to support this functionality in hardware.
 
 It is worth mentioning that while HWASAN is the primary use-case for the current pointer masking extension, a number of other hardware/software features may be implemented leveraging Pointer Masking. Some of these use cases include sandboxing, object type checks and garbage collection bits in runtime systems. Note that the current version of the spec does not explicitly address these use cases, but future extensions may build on it to do so.
 
@@ -125,7 +125,7 @@ Linux places kernel addresses in the upper half of the address space and user ad
 
 ===== Memory Accesses Subject to Pointer Masking
 
-Unless otherwise specified, pointer masking applies to all explicit memory accesses.
+[#norm:pm_explicit_accesses]#Unless otherwise specified, pointer masking applies to all explicit memory accesses.#
 
 [NOTE]
 ====
@@ -136,7 +136,7 @@ Pointer masking is not applied to `SFENCE.\*`, `HFENCE.*`, `SINVAL.\*`, or `HINV
 
 [NOTE]
 ====
-Note that this includes cases where page-based virtual memory is not in effect; i.e., although MXR has no effect on permissions checks when page-based virtual memory is not in effect, it is still used in determining whether or not pointer masking should be applied.
+Note that this includes cases where page-based virtual memory is not in effect; i.e., although MXR has no effect on permissions checks when page-based virtual memory is not in effect, it is still used in determining whether or not pointer masking should be applied for loads with effective privilege mode less than M.
 ====
 
 [NOTE]
@@ -170,7 +170,7 @@ The rationale for this choice is that delivering the additional bits may add ove
 [[sec:pm-exts]]
 ===== Pointer Masking Extensions
 
-[#norm:pm_family_extensions]#Pointer masking refers to a number of separate extensions, all of which are privileged.# This approach is used to capture optionality of pointer masking features. Profiles and implementations may choose to support an arbitrary subset of these extensions and must define valid ranges for their corresponding values of PMLEN.
+Pointer masking refers to a number of separate extensions, all of which are privileged. This approach is used to capture optionality of pointer masking features. Profiles and implementations may choose to support an arbitrary subset of these extensions and must define valid ranges for their corresponding values of PMLEN.
 
 **Extensions**:
 
@@ -180,16 +180,16 @@ The rationale for this choice is that delivering the additional bits may add ove
 
 In addition, the pointer masking standard defines two extensions that describe an execution environment but have no bearing on hardware implementations. These extensions are intended to be used in profile specifications where a User profile or a Supervisor profile can only reference User level or Supervisor level pointer masking functionality, and not the associated CSR controls that exist at a higher privilege level (i.e., in the execution environment).
 
-* **Sspm**: [#norm:sspm_definition]#An extension that indicates that there is pointer-masking support available in supervisor mode, with some facility provided in the supervisor execution environment to control pointer masking.#
-* **Supm**: [#norm:supm_definition]#An extension that indicates that there is pointer-masking support available in user mode, with some facility provided in the application execution environment to control pointer masking.#
+* **Sspm**: An extension that indicates that there is pointer-masking support available in supervisor mode, with some facility provided in the supervisor execution environment to control pointer masking.
+* **Supm**: An extension that indicates that there is pointer-masking support available in user mode, with some facility provided in the application execution environment to control pointer masking.
 
 The precise nature of these facilities is left to the respective execution environment.
 
-[#norm:pm_rv64_only]#Pointer masking only applies to RV64.# [#norm:pm_rv32_illegal]#In RV32, trying to enable pointer masking will result in an illegal WARL write and not update the pointer masking configuration bits# (see <<sec:mseccfg>>, <<sec:menvcfg>>, <<sec:henvcfg>>, and <<sec:senvcfg>> for details). The same is the case on RV64 or larger systems when UXL/SXL/MXL is set to 1 for the corresponding privilege mode. Note that in RV32, the CSR bits introduced by pointer masking are still present, for compatibility between RV32 and larger systems with UXL/SXL/MXL set to 1. [#norm:pm_uxl_clear]#Setting UXL/SXL/MXL to 1 will clear the corresponding pointer masking configuration bits.#
+[#norm:pm_rv64_only]#Pointer masking only applies to RV64.# [#norm:pm_rv32_illegal]#In RV32, trying to enable pointer masking will result in an illegal WARL write and not update the pointer masking configuration bits# (see <<sec:mseccfg>>, <<sec:menvcfg>>, <<sec:henvcfg>>, and <<sec:senvcfg>> for details). The same is the case on RV64 or larger systems when UXL/SXL is set to 1 for the corresponding privilege mode. Note that in RV32, the CSR bits introduced by pointer masking are still present, for compatibility between RV32 and larger systems with UXL/SXL set to 1. [#norm:pm_uxl_clear]#Setting UXL/SXL to 1 will clear the corresponding pointer masking configuration bits.#
 
 [NOTE]
 ====
-Note that setting UXL/SXL/MXL to 1 and back to 0 does not preserve the previous values of the PMM bits. This includes the case of entering an RV32 virtual machine from an RV64 hypervisor and returning.
+Note that setting UXL/SXL to 1 and back to 0 does not preserve the previous values of the PMM bits. This includes the case of entering an RV32 virtual machine from an RV64 hypervisor and returning.
 ====
 
 [NOTE]

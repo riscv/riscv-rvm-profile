@@ -24,6 +24,7 @@ DOCS := riscv-spec
 RELEASE_TYPE ?= draft
 DATE ?= $(shell date +%Y%m%d)
 MONTHYEAR := $(shell date -j -f "%Y%m%d" "$(DATE)" +"%B %Y" 2>/dev/null || date -d "$(DATE)" +"%B %Y")
+YEAR := $(shell date -j -f "%Y%m%d" "$(DATE)" +"%Y" 2>/dev/null || date -d "$(DATE)" +"%Y")
 
 CITATION_DESCRIPTION := $(DATE)-$(RELEASE_TYPE)
 ifeq ($(RELEASE_TYPE), draft)
@@ -40,8 +41,16 @@ else
   $(error Unknown build type; use RELEASE_TYPE={draft, intermediate, official})
 endif
 
+RELEASE_DESCRIPTION_HTML := $(RELEASE_DESCRIPTION).  © RISC-V International, $(YEAR).
+
+# Persistent asciidoctor-diagram cache. Each target keeps its own subdirectory,
+# so targets built in parallel never write the same cache files, and the cache
+# survives the per-target workdirs being deleted. Rendered diagrams are reused as
+# long as their source is unchanged. CI saves this directory between runs.
+DIAGRAM_CACHE_DIR ?= .diagram-cache
+
 DOCKER_BIN ?= docker
-DOCKER_INTERACTIVE=$(shell [ -t 0 ] && echo "-it --init")
+DOCKER_INTERACTIVE=--init $(shell [ -t 0 ] && echo "-t")
 SKIP_DOCKER ?= $(shell if command -v ${DOCKER_BIN}  >/dev/null 2>&1 ; then echo false; else echo true; fi)
 DOCKER_IMG := ghcr.io/riscv/riscv-docs-base-container-image:latest
 ifneq ($(SKIP_DOCKER),true)
@@ -69,26 +78,31 @@ ifneq ($(SKIP_DOCKER),true)
             ${DOCKER_INTERACTIVE} \
             -v ${PWD}/$@.workdir:/build${DOCKER_VOL_SUFFIX} \
             -v ${PWD}/src:/src:ro${DOCKER_EXTRA_VOL_SUFFIX} \
-            -v ${PWD}/normative_rule_defs:/normative_rule_defs:ro${DOCKER_EXTRA_VOL_SUFFIX} \
             -v ${PWD}/docs-resources:/docs-resources:ro${DOCKER_EXTRA_VOL_SUFFIX} \
+            -v ${PWD}/$(DIAGRAM_CACHE_DIR):/diagram-cache${DOCKER_VOL_SUFFIX} \
             -w /build \
             $(DOCKER_USER_ARG) \
             ${DOCKER_IMG} \
             /bin/sh -c
     DOCKER_QUOTE := "
+    DIAGRAM_CACHE_ROOT := /diagram-cache
 else
     DOCKER_CMD = \
         cd $@.workdir &&
+    DIAGRAM_CACHE_ROOT := $(abspath $(DIAGRAM_CACHE_DIR))
 endif
 
+# Recursively expanded so that $@ is the target being built.
+DIAGRAM_CACHE_OPTS = -a diagram-cachedir=$(DIAGRAM_CACHE_ROOT)/$(notdir $@) -a diagram-cache-images-option
+
 ifdef UNRELIABLE_BUT_FASTER_INCREMENTAL_BUILDS
-WORKDIR_SETUP = mkdir -p $@.workdir && ln -sfn ../../src ../../normative_rule_defs ../../docs-resources $@.workdir/
+WORKDIR_SETUP = mkdir -p $@.workdir $(DIAGRAM_CACHE_DIR)/$(notdir $@) && ln -sfn ../../src ../../docs-resources $@.workdir/
 WORKDIR_TEARDOWN = mv $@.workdir/$@ $@
 else
 WORKDIR_SETUP = \
     rm -rf $@.workdir && \
-    mkdir -p $@.workdir && \
-    ln -sfn ../../src ../../normative_rule_defs ../../docs-resources $@.workdir/
+    mkdir -p $@.workdir $(DIAGRAM_CACHE_DIR)/$(notdir $@) && \
+    ln -sfn ../../src ../../docs-resources $@.workdir/
 
 WORKDIR_TEARDOWN = \
     mv $@.workdir/$@ $@ && \
@@ -97,7 +111,6 @@ endif
 
 SRC_DIR := src
 BUILD_DIR := build
-NORM_RULE_DEF_DIR := normative_rule_defs
 DOC_NORM_TAG_SUFFIX := -norm-tags.json
 
 DOCS_PDF := $(addprefix $(BUILD_DIR)/, $(addsuffix .pdf, $(DOCS)))
@@ -105,7 +118,10 @@ DOCS_HTML := $(addprefix $(BUILD_DIR)/, $(addsuffix .html, $(DOCS)))
 DOCS_EPUB := $(addprefix $(BUILD_DIR)/, $(addsuffix .epub, $(DOCS)))
 DOCS_NORM_TAGS := $(addprefix $(BUILD_DIR)/, $(addsuffix $(DOC_NORM_TAG_SUFFIX), $(DOCS)))
 NORM_RULES_JSON := $(BUILD_DIR)/norm-rules.json
+NORM_RULES_ADOC := $(BUILD_DIR)/norm-rules.adoc
 NORM_RULES_HTML := $(BUILD_DIR)/norm-rules.html
+NORM_RULES_PDF_ADOC := $(BUILD_DIR)/norm-rules-pdf.adoc
+NORM_RULES_PDF := $(BUILD_DIR)/norm-rules.pdf
 
 ENV := LANG=C.utf8
 XTRA_ADOC_OPTS :=
@@ -113,13 +129,12 @@ XTRA_ADOC_OPTS :=
 ASCIIDOCTOR_PDF := $(ENV) asciidoctor-pdf
 ASCIIDOCTOR_HTML := $(ENV) asciidoctor
 ASCIIDOCTOR_EPUB := $(ENV) asciidoctor-epub3
-ASCIIDOCTOR_TAGS := $(ENV) asciidoctor --backend tags --require=./docs-resources/converters/tags.rb
-CREATE_NORM_RULE_TOOL := docs-resources/tools/create_normative_rules.py
+ASCIIDOCTOR_TAGS := $(ENV) asciidoctor --backend tags --require=./docs-resources/normative-rules/tags.rb
+CREATE_NORM_RULE_TOOL := docs-resources/normative-rules/create_normative_rules.py
 CREATE_NORM_RULE_PYTHON := python3 $(CREATE_NORM_RULE_TOOL)
 
 OPTIONS_TAGS := --trace \
            -a compress \
-           -a mathematical-format=svg \
            -a pdf-fontsdir=docs-resources/fonts \
            -a pdf-theme=docs-resources/themes/riscv-pdf.yml \
            $(WATERMARK_OPT) \
@@ -136,12 +151,10 @@ OPTIONS := $(OPTIONS_TAGS) \
            -r ./src/lib/macros.rb
 REQUIRES := --require=asciidoctor-bibtex \
             --require=asciidoctor-diagram \
-            --require=asciidoctor-lists \
-            --require=asciidoctor-mathematical \
             --require=asciidoctor-sail
 
-.PHONY: all build clean build-container build-no-container build-docs build-pdf build-html build-epub build-tags docker-pull-latest submodule-check
-.PHONY: build-norm-rules build-norm-rules-json build-norm-rules-html check-tags update-ref
+.PHONY: all build clean clean-diagram-cache build-pdf build-html build-epub build-tags docker-pull-latest
+.PHONY: build-norm-rules build-norm-rules-json build-norm-rules-html build-norm-rules-pdf check-xref-fallbacks build-changebar-pdf
 
 all: build
 
@@ -152,83 +165,115 @@ ifeq ("$(wildcard docs-resources/global-config.adoc)","")
   $(shell git submodule update --init --recursive)
 endif
 
+# Changebar PDF: the normal manual with a red bar in the left margin next to
+# everything this branch changed relative to CHANGEBAR_BASE (default
+# origin/main). The diff is computed on the host by
+# scripts/gen-changebar-diff.sh (git isn't available in the build container) and
+# consumed by src/lib/changebar.rb via --sourcemap.
+# Override the base ref with e.g.: make build-changebar-pdf CHANGEBAR_BASE=v2.0
+CHANGEBAR_BASE ?= origin/main
+CHANGEBAR_PDF := $(BUILD_DIR)/$(DOCS)-changebar.pdf
+CHANGEBAR_DIFF_JSON := changebar-changes.json
+CHANGEBAR_OPTS := --sourcemap -r ./src/lib/changebar.rb -a changebar-diff=$(CHANGEBAR_DIFF_JSON)
+
 build-pdf: $(DOCS_PDF)
-build-html: $(DOCS_HTML)
+build-changebar-pdf: $(CHANGEBAR_PDF)
+build-html: $(DOCS_HTML) check-xref-fallbacks
 build-epub: $(DOCS_EPUB)
 build-tags: $(DOCS_NORM_TAGS)
 check-xrefs: $(addprefix $(BUILD_DIR)/, $(addsuffix .check-xrefs, $(DOCS)))
-check-tags:
-	@bash ./scripts/check-tag-changes.sh
-
-# Copy built normative tags JSON files to ref directory and use sed to ensure they end with a newline.
-# Required by GitHub pre-commit checks for this repo.
-update-ref: $(DOCS_NORM_TAGS)
-	cp -f $(DOCS_NORM_TAGS) ref
-	sed -i .bak -e '$$a\' ref/*.json
-	rm ref/*.bak
+check-xref-fallbacks: $(DOCS_HTML)
+	@python3 ./scripts/check_xref_fallbacks.py $(DOCS_HTML)
 
 build-norm-rules-json: $(NORM_RULES_JSON)
 build-norm-rules-html: $(NORM_RULES_HTML)
-build-norm-rules: build-norm-rules-json build-norm-rules-html check-tags
-build: build-pdf build-html build-epub build-tags build-norm-rules-json build-norm-rules-html check-xrefs
+build-norm-rules-pdf: $(NORM_RULES_PDF)
+build-norm-rules: build-norm-rules-json build-norm-rules-html build-norm-rules-pdf
+build: build-pdf build-html build-epub build-tags build-norm-rules
 
 ALL_SRCS := $(shell git ls-files $(SRC_DIR))
-
-# All normative rule definition input YAML files.
-NORM_RULE_DEF_FILES := $(wildcard $(NORM_RULE_DEF_DIR)/*.yaml)
 
 # Add -t to each normative tag input filename and add prefix of "/" to make into absolute pathname.
 NORM_TAG_FILE_ARGS := $(foreach relative_pname,$(DOCS_NORM_TAGS),-t /$(relative_pname))
 
-# Add -d to each normative rule definition filename
-NORM_RULE_DEF_ARGS := $(foreach relative_pname,$(NORM_RULE_DEF_FILES),-d $(relative_pname))
-
 # Provide mapping from an ISA manual's norm tags JSON file to a URL that one can link to. Used to create links into ISA manual.
 NORM_RULE_DOC2URL_ARGS := $(foreach doc_name,$(DOCS),-tag2url /$(BUILD_DIR)/$(doc_name)$(DOC_NORM_TAG_SUFFIX) $(doc_name).html)
 
-# Temporarily make errors warnings. Don't check this in uncommented.
-# NORM_RULE_DEF_ARGS := $(NORM_RULE_DEF_ARGS) -w
-
 $(BUILD_DIR)/%.pdf: $(SRC_DIR)/%.adoc $(ALL_SRCS)
 	$(WORKDIR_SETUP)
-	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_PDF) $(OPTIONS) $(REQUIRES) $< $(DOCKER_QUOTE)
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_PDF) $(OPTIONS) $(DIAGRAM_CACHE_OPTS) $(REQUIRES) $< $(DOCKER_QUOTE)
 	$(WORKDIR_TEARDOWN)
+	@printf '\n  Built \033]8;;file://%s\033\\%s\033]8;;\033\\\n\n' "$(abspath $@)" "$@"
+
+$(CHANGEBAR_PDF): $(SRC_DIR)/$(DOCS).adoc $(ALL_SRCS)
+	$(WORKDIR_SETUP)
+	bash ./scripts/gen-changebar-diff.sh "$(CHANGEBAR_BASE)" > "$@.workdir/$(CHANGEBAR_DIFF_JSON)"
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_PDF) $(OPTIONS) $(DIAGRAM_CACHE_OPTS) $(CHANGEBAR_OPTS) $(REQUIRES) $< $(DOCKER_QUOTE)
+	mv $@.workdir/$(BUILD_DIR)/$(DOCS).pdf $@ && rm -rf $@.workdir
 	@printf '\n  Built \033]8;;file://%s\033\\%s\033]8;;\033\\\n\n' "$(abspath $@)" "$@"
 
 $(BUILD_DIR)/%.html: $(SRC_DIR)/%.adoc $(ALL_SRCS)
 	$(WORKDIR_SETUP)
-	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_HTML) $(OPTIONS) $(REQUIRES) $< $(DOCKER_QUOTE)
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_HTML) $(OPTIONS) $(DIAGRAM_CACHE_OPTS) -a revremark='$(RELEASE_DESCRIPTION_HTML)' $(REQUIRES) $< $(DOCKER_QUOTE)
 	$(WORKDIR_TEARDOWN)
 	@printf '\n  Built \033]8;;file://%s\033\\%s\033]8;;\033\\\n\n' "$(abspath $@)" "$@"
 
 $(BUILD_DIR)/%.epub: $(SRC_DIR)/%.adoc $(ALL_SRCS)
 	$(WORKDIR_SETUP)
-	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_EPUB) $(OPTIONS) $(REQUIRES) $< $(DOCKER_QUOTE)
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_EPUB) $(OPTIONS) $(DIAGRAM_CACHE_OPTS) $(REQUIRES) $< $(DOCKER_QUOTE)
 	$(WORKDIR_TEARDOWN)
 	@printf '\n  Built \033]8;;file://%s\033\\%s\033]8;;\033\\\n\n' "$(abspath $@)" "$@"
 
-$(BUILD_DIR)/%-norm-tags.json: $(SRC_DIR)/%.adoc $(ALL_SRCS) docs-resources/converters/tags.rb
+$(BUILD_DIR)/%-norm-tags.json: $(SRC_DIR)/%.adoc $(ALL_SRCS) docs-resources/normative-rules/tags.rb
 	$(WORKDIR_SETUP)
-	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_TAGS) $(OPTIONS_TAGS) -a tags-match-prefix='norm:' -a tags-output-suffix='-norm-tags.json' $(REQUIRES) $< $(DOCKER_QUOTE)
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_TAGS) $(OPTIONS_TAGS) $(DIAGRAM_CACHE_OPTS) -a tags-match-prefix='norm:' -a tags-output-suffix='-norm-tags.json' $(REQUIRES) $< $(DOCKER_QUOTE)
 	$(WORKDIR_TEARDOWN)
 
-$(NORM_RULES_JSON): $(DOCS_NORM_TAGS) $(NORM_RULE_DEF_FILES) $(CREATE_NORM_RULE_TOOL)
+$(NORM_RULES_JSON): $(DOCS_NORM_TAGS) $(CREATE_NORM_RULE_TOOL)
 	$(WORKDIR_SETUP)
 	cp -f $(DOCS_NORM_TAGS) $@.workdir
 	mkdir -p $@.workdir/build
-	$(DOCKER_CMD) $(DOCKER_QUOTE) $(CREATE_NORM_RULE_PYTHON) -j $(NORM_TAG_FILE_ARGS) $(NORM_RULE_DEF_ARGS) $(NORM_RULE_DOC2URL_ARGS) $@ $(DOCKER_QUOTE)
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(CREATE_NORM_RULE_PYTHON) -j $(NORM_TAG_FILE_ARGS) $(NORM_RULE_DOC2URL_ARGS) $@ $(DOCKER_QUOTE)
 	$(WORKDIR_TEARDOWN)
 
-$(NORM_RULES_HTML): $(DOCS_NORM_TAGS) $(NORM_RULE_DEF_FILES) $(CREATE_NORM_RULE_TOOL) $(DOCS_HTML)
+$(NORM_RULES_ADOC): $(DOCS_NORM_TAGS) $(CREATE_NORM_RULE_TOOL)
 	$(WORKDIR_SETUP)
 	cp -f $(DOCS_NORM_TAGS) $@.workdir
 	mkdir -p $@.workdir/build
-	$(DOCKER_CMD) $(DOCKER_QUOTE) $(CREATE_NORM_RULE_PYTHON) --html $(NORM_TAG_FILE_ARGS) $(NORM_RULE_DEF_ARGS) $(NORM_RULE_DOC2URL_ARGS) $@ $(DOCKER_QUOTE)
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(CREATE_NORM_RULE_PYTHON) --adoc $(NORM_TAG_FILE_ARGS) $(NORM_RULE_DOC2URL_ARGS) $@ $(DOCKER_QUOTE)
 	$(WORKDIR_TEARDOWN)
+
+# The same rules for the PDF: Asciidoctor PDF cannot break a table cell across pages, so --pdf splits tall tables into rows.
+$(NORM_RULES_PDF_ADOC): $(DOCS_NORM_TAGS) $(CREATE_NORM_RULE_TOOL)
+	$(WORKDIR_SETUP)
+	cp -f $(DOCS_NORM_TAGS) $@.workdir
+	mkdir -p $@.workdir/build
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(CREATE_NORM_RULE_PYTHON) --pdf $(NORM_TAG_FILE_ARGS) $(NORM_RULE_DOC2URL_ARGS) $@ $(DOCKER_QUOTE)
+	$(WORKDIR_TEARDOWN)
+
+# The rule text is AsciiDoc from the manual, so convert the rules with the manual's macros.
+# external_xrefs.rb links the cross references in the rule text to the manual.
+NORM_RULES_REQUIRES := -r ./src/lib/macros.rb -r ./docs-resources/normative-rules/external_xrefs.rb -r asciidoctor-diagram -r asciidoctor-sail
+
+$(NORM_RULES_HTML): $(NORM_RULES_ADOC) src/lib/macros.rb docs-resources/normative-rules/external_xrefs.rb
+	$(WORKDIR_SETUP)
+	mkdir -p $@.workdir/build
+	cp -f $(NORM_RULES_ADOC) $@.workdir/build
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_HTML) $(OPTIONS_TAGS) $(DIAGRAM_CACHE_OPTS) $(NORM_RULES_REQUIRES) $(NORM_RULES_ADOC) $(DOCKER_QUOTE)
+	$(WORKDIR_TEARDOWN)
+
+$(NORM_RULES_PDF): $(NORM_RULES_PDF_ADOC) src/lib/macros.rb docs-resources/normative-rules/external_xrefs.rb
+	$(WORKDIR_SETUP)
+	mkdir -p $@.workdir/build
+	cp -f $(NORM_RULES_PDF_ADOC) $@.workdir/build
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_PDF) $(OPTIONS_TAGS) $(DIAGRAM_CACHE_OPTS) $(NORM_RULES_REQUIRES) -o $(notdir $@) $(NORM_RULES_PDF_ADOC) $(DOCKER_QUOTE)
+	$(WORKDIR_TEARDOWN)
+	@printf '\n  Built \033]8;;file://%s\033\\%s\033]8;;\033\\\n\n' "$(abspath $@)" "$@"
 
 $(BUILD_DIR)/%.check-xrefs: $(SRC_DIR)/%.adoc $(ALL_SRCS)
 	$(WORKDIR_SETUP)
-	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_HTML) -v $(OPTIONS) $(REQUIRES) $< 2>&1 | grep 'possible invalid reference' && exit 1 || [ $$? -eq 0 ] $(DOCKER_QUOTE)
+	$(DOCKER_CMD) $(DOCKER_QUOTE) $(ASCIIDOCTOR_HTML) -v $(OPTIONS) $(DIAGRAM_CACHE_OPTS) $(REQUIRES) $< 2>&1 | grep 'possible invalid reference' && exit 1 || [ $$? -eq 0 ] $(DOCKER_QUOTE)
+	@[ ! -f $@.workdir/$(BUILD_DIR)/$(notdir $*).html ] && exit 0 || python3 scripts/check_xref_fallbacks.py $@.workdir/$(BUILD_DIR)/$(notdir $*).html
 
 # Update docker image to latest
 docker-pull-latest:
@@ -238,3 +283,6 @@ clean:
 	@echo "Cleaning up generated files..."
 	rm -rf $(BUILD_DIR)
 	@echo "Cleanup completed."
+
+clean-diagram-cache:
+	rm -rf $(DIAGRAM_CACHE_DIR)

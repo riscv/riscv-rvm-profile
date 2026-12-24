@@ -91,7 +91,7 @@ particular valid or invalid execution on the right.
 |
 !===
 //a! graphviz::images/graphviz/litmus_sample.txt[]
-a! image::graphviz/litmus_sample.png[]
+a! image::graphviz/litmus_sample.svg[]
 !===
 |===
 
@@ -258,7 +258,7 @@ store buffers, it is possible to arrive at the final outcome `a0=1, a1=0, a2=1, 
 |
 !===
 //a! graphviz::images/graphviz/litmus_sb_fwd.txt[]
-a! image::graphviz/litmus_sb_fwd.png[]
+a! image::graphviz/litmus_sb_fwd.svg[]
 !===
 |===
 
@@ -338,7 +338,7 @@ program order. Likewise for (e) and (f).
 |
 !===
 //a! graphviz::images/graphviz/litmus_ppoca.txt[]
-a! image::graphviz/litmus_ppoca.png[]
+a! image::graphviz/litmus_ppoca.svg[]
 !===
 |===
 
@@ -419,8 +419,8 @@ guaranteed to) succeed. None of those successes would violate the
 atomicity axiom, because the intervening non-conditional stores are from
 the same hart as the paired load-reserved and store-conditional
 instructions. This way, a memory system that tracks memory accesses at
-cache line granularity (and which therefore will see the four snippets
-of <<litmus_lrsdsc>> as identical) will not
+cache line granularity (and can treat the four snippets in <<litmus_lrsdsc>>
+alike when all their data accesses fall within one cache line) will not
 be forced to fail a store-conditional instruction that happens to
 (falsely) share another portion of the same cache line as the memory
 location being held by the reservation.
@@ -504,9 +504,7 @@ indirection.
 
 [[frirfi]]
 .A litmus test MP+fence.w.w+fri-rfi-addr (outcome permitted)
-
 [float="center",align="center",cols=".^1a,.^1a",frame="none",grid="none",options="noheader"]
-.Litmus test MP+fence.w.w+fre-rfi-addr (outcome permitted)
 |===
 |
 [%autowidth,cols="^,<,^,<",options="header",float="center",align="center"]
@@ -524,7 +522,7 @@ indirection.
 |
 !===
 //a! graphviz::images/graphviz/litmus_mp_fenceww_fri_rfi_addr.txt[]
-a! image::graphviz/litmus_mp_fenceww_fri_rfi_addr.png[]
+a! image::graphviz/litmus_mp_fenceww_fri_rfi_addr.svg[]
 !===
 |===
 Consider the litmus test of <<frirfi>>, which is one particular
@@ -581,7 +579,7 @@ write the same value.
 |
 !===
 //a! graphviz::images/graphviz/litmus_rsw.txt[]
-a! image::graphviz/litmus_rsw.png[]
+a! image::graphviz/litmus_rsw.svg[]
 !===
 |===
 
@@ -646,9 +644,9 @@ from instructions appearing after the fence in program order (the
 predecessor set and/or the successor set to a smaller set of memory
 accesses in order to provide some speedup. Specifically, fences have PR,
 PW, SR, and SW bits which restrict the predecessor and/or successor
-sets. The predecessor set includes loads (resp.stores) if and only if PR
-(resp.PW) is set. Similarly, the successor set includes loads
-(resp.stores) if and only if SR (resp.SW) is set.
+sets. The predecessor set includes loads (resp. stores) if and only if PR
+(resp. PW) is set. Similarly, the successor set includes loads
+(resp. stores) if and only if SR (resp. SW) is set.
 
 The FENCE encoding currently has nine non-trivial combinations of the
 four bits PR, PW, SR, and SW, plus one extra encoding FENCE.TSO which
@@ -950,7 +948,7 @@ no effect on the global memory order.
 |
 !===
 //a! graphviz::images/graphviz/litmus_lb_lrsc.txt[]
-a! image::graphviz/litmus_lb_lrsc.png[]
+a! image::graphviz/litmus_lb_lrsc.svg[]
 !===
 |===
 
@@ -1011,7 +1009,7 @@ b in program order such that m has an address dependency on a
 |
 !===
 //a! graphviz::images/graphviz/litmus_datarfi.txt[]
-a! image::graphviz/litmus_datarfi.png[]
+a! image::graphviz/litmus_datarfi.svg[]
 !===
 |===
 
@@ -1026,6 +1024,7 @@ write-back of (e) before (d) has had a chance to perform. Therefore, (f)
 will never perform before (d) has performed.
 
 
+[[litmus:addrdatarfi_no]]
 .Because of the extra store between (e) and (g), (d) no longer necessarily precedes (g) (outcome permitted)
 
 [float="center",align="center",cols=".^1a,.^1a",frame="none",grid="none",options="noheader"]
@@ -1047,7 +1046,7 @@ will never perform before (d) has performed.
 |
 !===
 //a! graphviz::images/graphviz/litmus_datacoirfi.txt[]
-a! image::graphviz/litmus_datacoirfi.png[]
+a! image::graphviz/litmus_datacoirfi.svg[]
 !===
 |===
 
@@ -1068,7 +1067,7 @@ an exception due to failed address resolution, and in this sense,
 rule 13 can be seen as somewhat of a special case
 of rule <<overlapping-ordering, 11>>.
 
-[[litmus:addrdatarfi_no]]
+[[litmus:addrpo]]
 .Because of the address dependency from (d) to (e), (d) also precedes (f) (outcome forbidden)
 [float="center",align="center",cols=".^1a,.^1a",frame="none",grid="none",options="noheader"]
 |===
@@ -1085,11 +1084,11 @@ of rule <<overlapping-ordering, 11>>.
 |
 !===
 //a! graphviz::images/graphviz/litmus_addrpo.txt[]
-a! image:graphviz/litmus_addrpo.png[]
+a! image:graphviz/litmus_addrpo.svg[]
 !===
 |===
 
-Consider <<litmus:addrdatarfi_no>> (f) cannot be
+Consider <<litmus:addrpo>> (f) cannot be
 executed until the address for (e) is resolved, because it may turn out
 that the addresses match; i.e., that `a1=s0`. Therefore, (f) cannot be
 sent to memory before (d) has executed and confirmed whether the
@@ -1101,9 +1100,8 @@ RVWMO does not currently attempt to formally describe how FENCE.I,
 SFENCE.VMA, I/O fences, and PMAs behave. All of these behaviors will be
 described by future formalizations. In the meantime, the behavior of
 insn:fence.i[] is described in extlink:zifencei[], the
-behavior of SFENCE.VMA is described in the RISC-V Instruction Set
-Privileged Architecture Manual, and the behavior of I/O fences and the
-effects of PMAs are described below.
+behavior of SFENCE.VMA is described in <<sfence.vma>>, and the behavior
+of I/O fences and the effects of PMAs are described below.
 
 ===== Coherence and Cacheability
 
@@ -1707,14 +1705,14 @@ are redundant with other PPO rules under RVTSO assumptions
 
 Other general notes:
 
+[[silent-stores]]
 * Silent stores (i.e., stores that write the same value that already
 exists at a memory location) behave like any other store from a memory
-model point of view. Likewise, AMOs which do not actually change the
-value in memory (e.g., an AMOMAX for which the value in _rs2_ is smaller
-than the value currently in memory) are still semantically considered
-store operations. Microarchitectures that attempt to implement silent
-stores must take care to ensure that the memory model is still obeyed,
-particularly in cases such as RSW <<mm-overlap>>
+model point of view. Likewise, even when an AMO does not change the value
+in memory (e.g., an insn:amomax[] when the current memory value ≥ _rs2_),
+it is still semantically considered a store operation. Microarchitectures
+that attempt to implement silent stores must take care to ensure that the
+memory model is still obeyed, particularly in cases such as RSW <<mm-overlap>>
 which tend to be incompatible with silent stores.
 * Writes may be merged (i.e., two consecutive writes to the same address
 may be merged) or subsumed (i.e., the earlier of two back-to-back writes
@@ -1740,7 +1738,7 @@ example:
 |
 !===
 //a! graphviz::images/graphviz/litmus_subsumption.txt[]
-a! image::graphviz/litmus_subsumption.png[]
+a! image::graphviz/litmus_subsumption.svg[]
 !===
 |===
 

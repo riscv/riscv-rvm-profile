@@ -24,21 +24,21 @@ Building with the container is the most consistent approach.
 - Pull the base image:
 
 ```bash
-docker pull riscvintl/riscv-docs-base-container-image:latest
+docker pull ghcr.io/riscv/riscv-docs-base-container-image:latest
 ```
 
 ### 3 - Alternative: local toolchain
-Local builds are available, but require the full documentation toolchain (Ruby, Asciidoctor, and related extensions). Follow the dependency list in the RISC-V Documentation Developer Guide:
-
-https://github.com/riscv/docs-dev-guide
+Local builds are available, but require the full documentation toolchain (Ruby, Asciidoctor, and related extensions). The container [Dockerfile](https://github.com/riscv/riscv-docs-base-container-image/blob/main/Dockerfiles/ubuntu2604) is the reference list of the required packages and versions.
 
 ## Build locally
 
 From the repo root:
 
 ```bash
-make build
+make -j2 build
 ```
+
+NOTE:  If you have a powerful machine with lots of RAM you can use -j4 or higher parallelism settings, however, -j2 is optimal for most machines.
 
 Common targets:
 
@@ -48,13 +48,46 @@ make build-html
 make build-epub
 ```
 
+NOTE:  For local development, it's recommended to target build-html throughout your development process.  The HTML output is the priority format and generating the PDF consumes considerable resources increasing build time to over 8 minutes typically.
+
+When iterating on spec changes locally, you can significantly speed up incremental rebuilds by using:
+
+```bash
+make build-html UNRELIABLE_BUT_FASTER_INCREMENTAL_BUILDS=1
+```
+
+This skips the clean-workdir step between builds, so unchanged files are not reprocessed.  As the name implies, this is not guaranteed to catch all changes in every scenario — use a clean build (`make build-html`) before opening a PR.
+
 Outputs land in the `build/` directory.
+
+### Changebar PDF (review aid)
+
+`make build-changebar-pdf` builds the normal manual with a red bar in the left
+margin next to everything the current branch changed. It is fully automatic —
+the bars are derived from `git diff`, so no source annotation is needed and it
+works for any branch with any mix of additions, edits, and deletions.
+
+```bash
+make build-changebar-pdf                       # vs origin/main (merge base)
+make build-changebar-pdf CHANGEBAR_BASE=v2.0   # vs any ref/tag/commit
+```
+
+The comparison uses the merge base with `CHANGEBAR_BASE` (default `origin/main`),
+i.e. everything the branch changed since it forked, and includes uncommitted
+working-tree edits so you can preview before committing. Output:
+`build/riscv-spec-changebar.pdf`.
+
+How it works: `scripts/gen-changebar-diff.sh` emits the changed `.adoc` line
+ranges as JSON (git runs on the host, not in the build container), and
+`src/lib/changebar.rb` uses Asciidoctor's `--sourcemap` to tag the affected
+blocks and draw the bars.
 
 ## Contributing changes
 
 - Create a branch for your change.
 - Keep commits focused and include clear messages.
 - Run the relevant build target(s) before opening a PR.
+- Sign off your commit with `git commit -s` or add `git config --global format.signOff true` to your global git config.
 - Open a pull request with a short summary of what changed and why.
 
 ## PR checklist (as applicable)
@@ -68,7 +101,6 @@ Outputs land in the `build/` directory.
 - `src/` is the canonical AsciiDoc content used by `make` builds. `src/riscv-spec.adoc` is the entry point that includes volume files (e.g. `unpriv.adoc` and `priv.adoc`).
 - `modules/` contains the Antora site sources. `modules/unpriv/pages` and `modules/priv/pages` mirror chapter files for the site, and `modules/*/nav.adoc` controls navigation.
 - `docs-resources/` is a submodule with shared themes, converters, schemas, and tooling.
-- `normative_rule_defs/` contains one YAML definition file per chapter for normative rules.
 - `build/` is generated output.
 
 ## Adding a new extension (AsciiDoc)
@@ -80,9 +112,19 @@ NOTE: New RISC-V specifications may only be developed by RISC-V International me
 
 ## Sign your commits
 
-All contributions must be signed. Use either SSH (recommended) or GPG.
+All contributions must be signed with a `Signed-off-by: Name <email>` and a cryptographic key using either SSH (recommended) or GPG.
 
 # Signing GitHub Commits — Step by Step
+
+## REQUIRED: Sign off your commits with a `Signed-off-by: Name <email>` in the commit message.
+
+This can be achieved with `git commit -s` or automating it by adding `git config --global format.signOff true` to your global git config file.
+
+Note that the Developer's Certificate of Origin bot that RISC-V employs across all of it's repositories requires the `Signed-off-by:` trailer exists.  If it's missing, Pull Requests will fail the DCO Check and will not be accepted.
+
+# Signing Git Commits with your Signing Key
+
+In addition to adding the DCO Signed-off-by line to your commits, your commits must be signed with your private key, and your public key must be uploaded to GitHub as a signing key.
 
 ## Option A: Sign commits with SSH (recommended)
 
@@ -97,7 +139,7 @@ ssh-add ~/.ssh/id_ed25519
 ```bash
 cat ~/.ssh/id_ed25519.pub
 ```
-GitHub → Settings → **SSH and GPG keys** → **New SSH key**  
+GitHub → Settings → **SSH and GPG keys** → **New SSH key**
 Key type: **Signing key**
 
 ### 3. Configure Git to use SSH signing

@@ -1,12 +1,12 @@
 [colophon]
 == Preface
-// Had to make the above a level 1 heading (two equals signs) to avoid error when building
-// the ISA manual as a book with other "parts". This is opposite to what the adoc says to do
-// but otherwise asciidoctor creates the error message:
+// The above had to be a level 1 heading (two equals signs) to avoid an error when building
+// the ISA manual as a book with other "parts". This is the opposite of what the AsciiDoc
+// documentation says to do, but otherwise Asciidoctor reports this error:
 //
 // asciidoctor: ERROR: ext/riscv-isa-manual/src/colophon.adoc: line 2: invalid part, must have at least one section (e.g., chapter, appendix, etc.)
 //
-// See asciidoctor doc which seems wrong: https://docs.asciidoctor.org/asciidoc/latest/sections/colophon/
+// See the Asciidoctor documentation, which seems to be wrong: https://docs.asciidoctor.org/asciidoc/latest/sections/colophon/
 This document describes the RISC-V unprivileged architecture.
 It contains the following versions of the RISC-V ISA modules,
 all of which have been ratified:
@@ -14,119 +14,121 @@ all of which have been ratified:
 [%autowidth,float="center",align="center",cols="^,<",options="header"]
 |===
 |Base |Version
-|*RV32I* |*2.1*
-|*RV64I* |*2.1*
-|*RV32E* |*2.0*
-|*RV64E* |*2.0*
+|RV32I |2.1
+|RV64I |2.1
+|RV32E |2.0
+|RV64E |2.0
 
 h|Extension h|Version
 
-|*RVWMO* |*2.0*
-|*Ztso* |*1.0*
-|*Zifencei* |*2.0*
-|*Zicsr* |*2.0*
-|*Zicntr* |*2.0*
-|*Zihpm* |*2.0*
-|*M* |*2.0*
-|*Zmmul* |*1.0*
-|*Zicond* |*1.0*
-|*Zilsd* |*1.0*
-|*Ziccif* |*1.0*
-|*Ziccrse* |*1.0*
-|*Ziccamoa* |*1.0*
-|*Ziccamoc* |*1.0*
-|*Zicclsm* |*1.0*
-|*Zic64b* |*1.0*
-|*Zimop* |*1.0*
-|*Zicfiss* |*1.0*
-|*Zicfilp* |*1.0*
-|*Zihintntl* |*1.0*
-|*Zihintpause* |*2.0*
-|*Zicbom* |*1.0*
-|*Zicboz* |*1.0*
-|*Zicbop* |*1.0*
-|*A* |*2.1*
-|*Zalrsc* |*1.0*
-|*Za128rs* |*1.0*
-|*Za64rs* |*1.0*
-|*Zawrs* |*1.0*
-|*Zaamo* |*1.0*
-|*Zalasr* |*1.0*
-|*Zabha* |*1.0*
-|*Zacas* |*1.0*
-|*Zama16b* |*1.0*
-|*F* |*2.2*
-|*D* |*2.2*
-|*Q* |*2.2*
-|*Zfh* |*1.0*
-|*Zfhmin* |*1.0*
-|*Zfa* |*1.0*
-|*Zfbfmin* |*1.0*
-|*Zfinx* |*1.0*
-|*Zdinx* |*1.0*
-|*Zhinx* |*1.0*
-|*Zhinxmin* |*1.0*
-|*Zca* |*1.0*
-|*Zcf* |*1.0*
-|*Zcd* |*1.0*
-|*C* |*2.0*
-|*Zcb* |*1.0*
-|*Zcmt* |*1.0*
-|*Zcmp* |*1.0*
-|*Zce* |*1.0*
-|*Zclsd* |*1.0*
-|*Zcmop* |*1.0*
-|*Zba* |*1.0*
-|*Zbb* |*1.0*
-|*Zbs* |*1.0*
-|*B* |*1.0*
-|*Zbc* |*1.0*
-|*Zbkb* |*1.0*
-|*Zbkc* |*1.0*
-|*Zbkx* |*1.0*
-|*Zvl{asterisk}* |*1.0*
-|*Zve32x* |*1.0*
-|*Zve32f* |*1.0*
-|*Zve64x* |*1.0*
-|*Zve64f* |*1.0*
-|*Zve64d* |*1.0*
-|*V* |*1.0*
-|*Zvfhmin* |*1.0*
-|*Zvfh* |*1.0*
-|*Zvfbfmin* |*1.0*
-|*Zvfbfwma* |*1.0*
-|*Zknd* |*1.0*
-|*Zkne* |*1.0*
-|*Zknh* |*1.0*
-|*Zksed* |*1.0*
-|*Zksh* |*1.0*
-|*Zkr* |*1.0*
-|*Zkn* |*1.0*
-|*Zks* |*1.0*
-|*Zk* |*1.0*
-|*Zkt* |*1.0*
-|*Zvbb* |*1.0*
-|*Zvbc* |*1.0*
-|*Zvkb* |*1.0*
-|*Zvkg* |*1.0*
-|*Zvkned* |*1.0*
-|*Zvknha* |*1.0*
-|*Zvknhb* |*1.0*
-|*Zvksed* |*1.0*
-|*Zvksh* |*1.0*
-|*Zvkn* |*1.0*
-|*Zvknc* |*1.0*
-|*Zvkng* |*1.0*
-|*Zvks* |*1.0*
-|*Zvksc* |*1.0*
-|*Zvksg* |*1.0*
-|*Zvkt* |*1.0*
+|RVWMO |2.0
+|ext:ztso[] |1.0
+|ext:zifencei[] |2.0
+|ext:zicsr[] |2.0
+|ext:zicntr[] |2.0
+|ext:zihpm[] |2.0
+|ext:m[] |2.0
+|ext:zmmul[] |1.0
+|ext:zicond[] |1.0
+|ext:zilsd[] |1.0
+|ext:ziccif[] |1.0
+|ext:ziccid[] |1.0
+|ext:ziccrse[] |1.0
+|ext:ziccamoa[] |1.0
+|ext:ziccamoc[] |1.0
+|ext:zicclsm[] |1.0
+|ext:zic64b[] |1.0
+|ext:zimop[] |1.0
+|ext:zicfilp[] |1.0
+|ext:zicfiss[] |1.0
+|ext:zihintntl[] |1.0
+|ext:zihintpause[] |2.0
+|ext:zicbom[] |1.0
+|ext:zicboz[] |1.0
+|ext:zicbop[] |1.0
+|ext:a[] |2.1
+|ext:zalrsc[] |1.0
+|ext:za128rs[] |1.0
+|ext:za64rs[] |1.0
+|ext:zawrs[] |1.0
+|ext:zaamo[] |1.0
+|ext:zalasr[] |1.0
+|ext:zabha[] |1.0
+|ext:zacas[] |1.0
+|ext:zama16b[] |1.0
+|ext:f[] |2.2
+|ext:d[] |2.2
+|ext:q[] |2.2
+|ext:zfh[] |1.0
+|ext:zfhmin[] |1.0
+|ext:zfa[] |1.0
+|ext:zfbfmin[] |1.0
+|ext:zfinx[] |1.0
+|ext:zdinx[] |1.0
+|ext:zhinx[] |1.0
+|ext:zhinxmin[] |1.0
+|ext:zca[] |1.0
+|ext:zcf[] |1.0
+|ext:zcd[] |1.0
+|ext:c[] |2.0
+|ext:zcb[] |1.0
+|ext:zcmt[] |1.0
+|ext:zcmp[] |1.0
+|ext:zce[] |1.0
+|ext:zclsd[] |1.0
+|ext:zcmop[] |1.0
+|ext:zba[] |1.0
+|ext:zbb[] |1.0
+|ext:zbs[] |1.0
+|ext:b[] |1.0
+|ext:zbc[] |1.0
+|ext:zbkb[] |1.0
+|ext:zbkc[] |1.0
+|ext:zbkx[] |1.0
+|ext:zvl*[] |1.0
+|ext:zve32x[] |1.0
+|ext:zve32f[] |1.0
+|ext:zve64x[] |1.0
+|ext:zve64f[] |1.0
+|ext:zve64d[] |1.0
+|ext:v[] |1.0
+|ext:zvfhmin[] |1.0
+|ext:zvfh[] |1.0
+|ext:zvfbfmin[] |1.0
+|ext:zvfbfwma[] |1.0
+|ext:zvbb[] |1.0
+|ext:zvbc[] |1.0
+|ext:zknd[] |1.0
+|ext:zkne[] |1.0
+|ext:zknh[] |1.0
+|ext:zksed[] |1.0
+|ext:zksh[] |1.0
+|ext:zkr[] |1.0
+|ext:zkn[] |1.0
+|ext:zks[] |1.0
+|ext:zk[] |1.0
+|ext:zkt[] |1.0
+|ext:zvkb[] |1.0
+|ext:zvkg[] |1.0
+|ext:zvkned[] |1.0
+|ext:zvknha[] |1.0
+|ext:zvknhb[] |1.0
+|ext:zvksed[] |1.0
+|ext:zvksh[] |1.0
+|ext:zvkn[] |1.0
+|ext:zvknc[] |1.0
+|ext:zvkng[] |1.0
+|ext:zvks[] |1.0
+|ext:zvksc[] |1.0
+|ext:zvksg[] |1.0
+|ext:zvkt[] |1.0
 |===
 
 The changes in this version of the document include:
 
 * Addition of extensions that have already been ratified as part of the profile
   specifications.
+* Addition of the ext:ziccid[] instruction/data coherence and consistency extension.
 * Numerous non-normative descriptive improvements.
 
 [.big]*_Preface to Document Version 20260120_*
@@ -301,7 +303,6 @@ h|Extension h|Version h|Status
 |*Zihintpause* |*2.0* |*Ratified*
 |*Zimop* | *1.0* | *Ratified*
 |*Zicond* | *1.0* |*Ratified*
-|*Zilsd* | *1.0* |*Ratified*
 |*M* |*2.0* |*Ratified*
 |*Zmmul* |*1.0* |*Ratified*
 |*A* |*2.1* |*Ratified*
@@ -309,7 +310,6 @@ h|Extension h|Version h|Status
 |*Zaamo* |*1.0* | *Ratified*
 |*Zawrs* |*1.0* |*Ratified*
 |*Zacas* |*1.0* |*Ratified*
-|*Zabha* |*1.0* |*Ratified*
 |*RVWMO* |*2.0* |*Ratified*
 |*Ztso* |*1.0* |*Ratified*
 |*CMO* |*1.0* |*Ratified*
@@ -325,7 +325,6 @@ h|Extension h|Version h|Status
 |*Zhinxmin* |*1.0* |*Ratified*
 |*C* |*2.0* |*Ratified*
 |*Zce* |*1.0* |*Ratified*
-|*Zclsd* |*1.0* |*Ratified*
 |*B* |*1.0* |*Ratified*
 |*V* |*1.0* |*Ratified*
 |*Zbkb* |*1.0* |*Ratified*
@@ -341,13 +340,11 @@ h|Extension h|Version h|Status
 |*Zvksed* |*1.0* |*Ratified*
 |*Zvksh* |*1.0* |*Ratified*
 |*Zvkt* |*1.0* |*Ratified*
-|*Zicfiss* |*1.0* |*Ratified*
-|*Zicfilp* |*1.0* |*Ratified*
 |===
 
 The changes in this version of the document include:
 
-* The inclusion of all ratified extensions through February 2025.
+* The inclusion of all ratified extensions through March 2024.
 * The draft ext:zam[] extension has been removed, in favor of the definition of a misaligned atomicity granule PMA.
 * The concept of vacant memory regions has been superseded by inaccessible memory or I/O regions.
 * The removal of unratified content, including the sketch of the RV128I base ISA.
@@ -488,8 +485,8 @@ inaccuracies.
 floating-point instructions in the 2-bit _fmt_ field.
 * Defined the signed-zero behavior of insn:fmin[] and insn:fmax[], and
 changed their behavior on signaling-NaN inputs to conform to the
-`minimumNumber` and `maximumNumber` operations in the proposed IEEE 754-201x
-specification.
+`minimumNumber` and `maximumNumber` operations in the <<ieee754-2019, IEEE
+754-2019 arithmetic standard>>.
 * The memory consistency model, RVWMO, has been defined.
 * The ext:zam[] extension, which permits misaligned AMOs and specifies
 their semantics, has been defined.

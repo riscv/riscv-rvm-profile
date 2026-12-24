@@ -2,8 +2,8 @@
 == Machine-Level ISA, Version 1.13
 
 This chapter describes the machine-level operations available in
-[#norm:M_highest_priv_mode]#machine-mode (M-mode), which is the highest privilege mode in a RISC-V
-hart.# [#norm:M-mode_at_rst1]#M-mode is used for low-level access to a hardware platform and
+[#norm:m_highest_priv_mode]#machine-mode (M-mode), which is the highest privilege mode in a RISC-V
+hart.# [#norm:m_mode_first_at_reset]#M-mode is used for low-level access to a hardware platform and
 is the first mode entered at reset.# M-mode can also be used to implement
 features that are too difficult or expensive to implement in hardware
 directly. The RISC-V machine-level ISA contains a common core that is
@@ -13,85 +13,80 @@ other details of the hardware implementation.
 === Machine-Level CSRs
 
 In addition to the machine-level CSRs described in this section,
-[#norm:M_access_all_lower_priv_CSRs]#M-mode code can access all CSRs at lower privilege levels.#
+[#norm:m_access_all_lower_priv_csrs]#M-mode code can access all CSRs at lower privilege levels.#
 
 [[misa]]
-==== Machine ISA (`misa`) Register
+==== Machine ISA (csr:misa[]) Register
 
-[#norm:misa_acc]#The `misa` CSR is a *WARL* read-write register# reporting the ISA supported by the hart.
+[#norm:misa_acc]#The csr:misa[] CSR is a *WARL* read-write register# reporting the ISA supported by the hart.
 [#norm:misa_always_rd]#This register must be readable in any implementation#,
 but [#norm:misa_csr_implemented]#a value of zero can be returned to indicate this feature has not been implemented#, requiring that CPU capabilities be determined through a separate non-standard mechanism.
 
 [[norm:misa_enc_img]]
-.Machine ISA register (misa)
+.Machine ISA register (csr:misa[])
 include::images/bytefield/misareg.edn[]
 
-[#norm:misa_mxl_op_isa]#The MXL (Machine XLEN) field encodes the native base integer ISA width as
+[#norm:misa_mxl_op_isa]#The csr::[mxl] (Machine XLEN) field encodes the native base integer ISA width as
 shown in <<norm:misa_mxl_enc>>.#
-[#norm:misa_mxl_acc]#The MXL field is read-only.#
-[#norm:misa_mxl_op_nz]#If `misa` is nonzero, the
-MXL field indicates the effective XLEN in M-mode, a constant termed _MXLEN_.#
+[#norm:misa_mxl_acc]#The csr::[mxl] field is read-only.#
+[#norm:misa_mxl_op_nz]#If csr:misa[] is nonzero, the
+csr::[mxl] field indicates the effective XLEN in M-mode, a constant termed _MXLEN_.#
 [#norm:xlen_le_mxlen]#XLEN is never greater than MXLEN, but XLEN might be smaller than MXLEN in
 less-privileged modes.#
 
 [[norm:misa_mxl_enc]]
-.Encoding of MXL field in `misa`
+.Encoding of csr::[mxl] field in csr:misa[]
 [%autowidth,float="center",align="center",cols=">,>",options="header",]
 |===
 |MXL |XLEN
-|1 +
-2 +
-3
-|32 +
-64 +
-_Reserved_
+|1   |32
+|2   |64
+|3   |_Reserved_
 |===
 
-[#norm:misa_sz]#The `misa` CSR is MXLEN bits wide.#
+[#norm:misa_sz]#The csr:misa[] CSR is MXLEN bits wide.#
 
 [NOTE]
 ====
 The base width can be quickly ascertained using branches on the sign of
-the returned `misa` value, and possibly a shift left by one and a second
+the returned csr:misa[] value, and possibly a shift left by one and a second
 branch on the sign. These checks can be written in assembly code without
 knowing the register width (MXLEN) of the hart. The base width is
 given by __MXLEN=2^MXL+4^__.
 
-The base width can also be found if `misa` is zero, by placing the
+The base width can also be found if csr:misa[] is zero, by placing the
 immediate 2 in a register, then shifting the register left by 31 bits.
 If zero, the hart is RV32, else it is RV64.
 ====
 
 [#norm:misa_extensions_enc_txt]#The Extensions field encodes the presence of the standard extensions,
 with a single bit per letter of the alphabet (bit 0 encodes presence of
-extension ext:a[] , bit 1 encodes presence of extension ext:b[], through to
+extension ext:a[], bit 1 encodes presence of extension ext:b[], through to
 bit 25 which encodes ext:z[]).#
 [#norm:misa_i_op]#The csr::[i] bit will be set for the RV32I and RV64I base ISAs#,
 and [#norm:misa_e_op]#the csr::[e] bit will be set for RV32E and RV64E.#
 [#norm:misa_extensions_warl_op]#The Extensions field is a *WARL* field that can contain writable bits where the
 implementation allows the supported ISA to be modified.#
-[#norm:misa_extensions_rst1]#At reset, the Extensions field shall contain the maximal set of supported extensions,
+[#norm:misa_extensions_reset_maximal]#At reset, the Extensions field shall contain the maximal set of supported extensions,
 and csr::[i] shall be selected over csr::[e] if both are available.#
 
 [[norm:misa_extensions_disabling]]
-When a standard extension is disabled by clearing its bit in `misa`, the
+When a standard extension is disabled by clearing its bit in csr:misa[], the
 instructions and CSRs defined or modified by the extension revert to
 their defined or reserved behaviors as if the extension is not
 implemented.
 
 [NOTE]
 ====
-[[norm:misa_extensions_impl_def]]
 For a given RISC-V execution environment, an instruction, extension, or
 other feature of the RISC-V ISA is ordinarily judged to be _implemented_
 or not by the observable execution behavior in that environment. For
-example, the F extension is said to be implemented for an execution
+example, the ext:f[] extension is said to be implemented for an execution
 environment if and only if the instructions that the RISC-V Unprivileged
-ISA defines for F execute as specified.
+ISA defines for ext:f[] execute as specified.
 
-[[norm:misa_extensions_disabling_def]]
 With this definition of _implemented_, disabling an extension by
-clearing its bit in `misa` results in the extension being considered
+clearing its bit in csr:misa[] results in the extension being considered
 _not implemented_ in M-mode. For example, setting csr:misa[f]=0 results in
 the ext:f[] extension being not implemented for M-mode, because the
 ext:f[] extension's instructions will not act as the Unprivileged ISA requires
@@ -110,41 +105,41 @@ the same vein, "`implemented and enabled`" is redundant here;
 [#norm:misa_extensions_rsv_ret_0]#All bits that are reserved for future use must return zero when read.#
 
 [[norm:misa_extensions_enc_tbl]]
-.Encoding of Extensions field in `misa`.
+.Encoding of Extensions field in csr:misa[]
 [%autowidth,float="center",align="center",cols=">,>,<",options="header"]
 |===
 |Bit |Character |Description
-|0  |A |Atomic extension
-|1  |B |B extension
-|2  |C |Compressed extension
-|3  |D |Double-precision floating-point extension
-|4  |E |RV32E/64E base ISA
-|5  |F |Single-precision floating-point extension
-|6  |G |_Reserved_
-|7  |H |Hypervisor extension
-|8  |I |RV32I/64I base ISA
-|9  |J |_Reserved_
-|10 |K |_Reserved_
-|11 |L |_Reserved_
-|12 |M |Integer Multiply/Divide extension
-|13 |N |_Tentatively reserved for User-Level Interrupts extension_
-|14 |O |_Reserved_
-|15 |P |_Tentatively reserved for Packed-SIMD extension_
-|16 |Q |Quad-precision floating-point extension
-|17 |R |_Reserved_
-|18 |S |Supervisor mode implemented
-|19 |T |_Reserved_
-|20 |U |User mode implemented
-|21 |V |Vector extension
-|22 |W |_Reserved_
-|23 |X |Non-standard extensions implemented
-|24 |Y |_Reserved_
-|25 |Z |_Reserved_
+|0  |csr::[a] |Atomic extension
+|1  |csr::[b] |B extension
+|2  |csr::[c] |Compressed extension
+|3  |csr::[d] |Double-precision floating-point extension
+|4  |csr::[e] |RV32E/64E base ISA
+|5  |csr::[f] |Single-precision floating-point extension
+|6  |csr::[g] |_Reserved_
+|7  |csr::[h] |Hypervisor extension
+|8  |csr::[i] |RV32I/64I base ISA
+|9  |csr::[j] |_Reserved_
+|10 |csr::[k] |_Reserved_
+|11 |csr::[l] |_Reserved_
+|12 |csr::[m] |Integer Multiply/Divide extension
+|13 |csr::[n] |_Tentatively reserved for User-Level Interrupts extension_
+|14 |csr::[o] |_Reserved_
+|15 |csr::[p] |_Tentatively reserved for Packed-SIMD extension_
+|16 |csr::[q] |Quad-precision floating-point extension
+|17 |csr::[r] |_Reserved_
+|18 |csr::[s] |Supervisor mode implemented
+|19 |csr::[t] |_Reserved_
+|20 |csr::[u] |User mode implemented
+|21 |csr::[v] |Vector extension
+|22 |csr::[w] |_Reserved_
+|23 |csr::[x] |Non-standard extensions implemented
+|24 |csr::[y] |_Reserved_
+|25 |csr::[z] |_Reserved_
 |===
 
 [#norm:misa_x_op]#The csr::[x] bit will be set if there are any non-standard extensions.#
 
-[#norm:misa_b_op]#When the csr::[b] bit is 1, the implementation supports the instructions provided by the
+[#norm:misa_B_op]#When the csr::[b] bit is 1, the implementation supports the instructions provided by the
 ext:zba[], ext:zbb[], and ext:zbs[] extensions.# When the csr::[b] bit is 0, it indicates that the
 implementation might not support one or more of the ext:zba[], ext:zbb[], or ext:zbs[] extensions.
 
@@ -163,7 +158,7 @@ When the csr::[u] bit is 0, the implementation might not support user mode.
 
 [NOTE]
 ====
-The `misa` CSR exposes a rudimentary catalog of CPU features to
+The csr:misa[] CSR exposes a rudimentary catalog of CPU features to
 machine-mode code. More extensive information can be obtained in machine
 mode by probing other machine registers, and examining other ROM storage
 in the system as part of the boot process.
@@ -187,43 +182,42 @@ being disabled.#
 For example, setting csr::[f]=0 and csr::[d]=1 results in both csr::[f] and csr::[d] being cleared.
 Similarly, setting csr::[u]=0 and csr::[s]=1 results in both csr::[u] and csr::[s] being cleared.
 
-An implementation may impose additional constraints on the collective
-setting of two or more `misa` fields, in which case they function
-collectively as a single *WARL* field. An attempt to write an unsupported combination causes those bits to be set to some supported combination.
+[#norm:misa_extensions_collective_warl]#An implementation may impose additional constraints on the collective
+setting of two or more csr:misa[] fields, in which case they function
+collectively as a single *WARL* field. An attempt to write an unsupported combination causes those bits to be set to some supported combination.#
 
-[#norm:misa_inc_ialign]#Writing `misa` may increase IALIGN, e.g., by disabling the
-ext:c[] extension. If an instruction that would write `misa` increases IALIGN,
+[#norm:misa_inc_ialign]#Writing csr:misa[] may increase IALIGN, e.g., by disabling the
+ext:c[] extension. If an instruction that would write csr:misa[] increases IALIGN,
 and the subsequent instruction's address is not IALIGN-bit aligned, the
-write to `misa` is suppressed, leaving `misa` unchanged.#
+write to csr:misa[] is suppressed, leaving csr:misa[] unchanged.#
 
 [NOTE]
 ====
-[#norm:misa_c_set_line]#csr:misa[c] must be clear if any of the following holds:#
+csr:misa[c] must be clear if any of the following holds:
 
-[[norm:misa_c_set_list]]
 * ext:zca[] is not implemented
 * MXLEN=32, ext:f[] is implemented, and ext:zcf[] is not implemented
 * ext:d[] is implemented, and ext:zcd[] is not implemented
 ====
 
-When software enables an extension that was previously disabled, then
-all state uniquely associated with that extension is UNSPECIFIED, unless otherwise specified by that extension.
+[#norm:misa_extensions_reenable_unspec]#When software enables an extension that was previously disabled, then
+all state uniquely associated with that extension is UNSPECIFIED, unless otherwise specified by that extension.#
 
-NOTE: Although one of the bits 25--0 in `misa` being set to 1 implies that
+NOTE: Although one of the bits 25{endash}0 in csr:misa[] being set to 1 implies that
 the corresponding feature is implemented, the inverse is not necessarily
 true: one of these bits being clear does not necessarily imply that the
 corresponding feature is not implemented.  This follows from the fact that,
 when a feature is not implemented, the corresponding opcodes and CSRs become
 reserved, not necessarily illegal.
 
-==== Machine Vendor ID (`mvendorid`) Register
+==== Machine Vendor ID (csr:mvendorid[]) Register
 
-[#norm:mvendorid_sz_acc_op]#The `mvendorid` CSR is a 32-bit read-only register providing the JEDEC
+[#norm:mvendorid_sz_acc_op]#The csr:mvendorid[] CSR is a 32-bit read-only register providing the JEDEC
 manufacturer ID of the provider of the core.#
 [#norm:mvendorid_always_rd]#This register must be readable in any implementation, but a value of 0 can be returned to
 indicate the field is not implemented or that this is a non-commercial implementation.#
 
-.Vendor ID register (`mvendorid`)
+.Vendor ID register (csr:mvendorid[])
 include::images/bytefield/mvendorid.edn[]
 
 [#norm:mvendorid_enc]#JEDEC manufacturer IDs are ordinarily encoded as a sequence of one-byte
@@ -234,12 +228,12 @@ Bank field, and encodes the final byte in the Offset field, discarding
 the parity bit.# For example, the JEDEC manufacturer ID
 `0x7f 0x7f 0x7f 0x7f 0x7f 0x7f 0x7f 0x7f 0x7f 0x7f 0x7f 0x7f 0x8a`
 (twelve continuation codes followed by `0x8a`) would be encoded in the
-`mvendorid` CSR as `0x60a`.
+csr:mvendorid[] CSR as `0x60a`.
 
 [NOTE]
 ====
 In JEDEC's parlance, the bank number is one greater than the number of
-continuation codes; hence, the `mvendorid` Bank field encodes a value
+continuation codes; hence, the csr:mvendorid[] Bank field encodes a value
 that is one less than the JEDEC bank number.
 
 ***
@@ -249,15 +243,15 @@ manufacturer ID standard. At time of writing, registering a manufacturer
 ID with JEDEC has a one-time cost of $500.
 ====
 
-==== Machine Architecture ID (`marchid`) Register
+==== Machine Architecture ID (csr:marchid[]) Register
 
-[#norm:marchid_sz_acc_op]#The `marchid` CSR is an MXLEN-bit read-only register encoding the base
+[#norm:marchid_sz_acc_op]#The csr:marchid[] CSR is an MXLEN-bit read-only register encoding the base
 microarchitecture of the hart.#
 [#norm:marchid_always_rd]#This register must be readable in any
 implementation, but a value of 0 can be returned to indicate the field is not implemented.#
-The combination of `mvendorid` and `marchid` should uniquely identify the type of hart microarchitecture that is implemented.
+The combination of csr:mvendorid[] and csr:marchid[] should uniquely identify the type of hart microarchitecture that is implemented.
 
-.Machine Architecture ID (`marchid`) register
+.Machine Architecture ID (csr:marchid[]) register
 include::images/bytefield/marchid.edn[]
 
 Open-source project architecture IDs are allocated globally by RISC-V
@@ -283,19 +277,19 @@ closed-source and open-source microarchitectures.
 
 The convention adopted within the following Implementation field can be
 used to segregate branches of the same architecture design, including by
-organization. The `misa` register also helps distinguish different
+organization. The csr:misa[] register also helps distinguish different
 variants of a design.
 ====
 
-==== Machine Implementation ID (`mimpid`) Register
+==== Machine Implementation ID (csr:mimpid[]) Register
 
-[#norm:mimpid_op]#The `mimpid` CSR provides a unique encoding of the version of the
+[#norm:mimpid_op]#The csr:mimpid[] CSR provides a unique encoding of the version of the
 processor implementation.#
 [#norm:mimpid_always_rd]#This register must be readable in any
 implementation, but a value of 0 can be returned to indicate that the field is not implemented.#
 The Implementation value should reflect the design of the RISC-V processor itself and not any surrounding system.
 
-.Machine Implementation ID (`mimpid`) register
+.Machine Implementation ID (csr:mimpid[]) register
 include::images/bytefield/mimpid.edn[]
 
 [NOTE]
@@ -308,16 +302,16 @@ most-significant nibble down) with subfields aligned on nibble
 boundaries to ease human readability.
 ====
 
-==== Hart ID (`mhartid`) Register
+==== Hart ID (csr:mhartid[]) Register
 
-[#norm:mhartid_sz_acc_op]#The `mhartid` CSR is an MXLEN-bit read-only register containing the
+[#norm:mhartid_sz_acc_op]#The csr:mhartid[] CSR is an MXLEN-bit read-only register containing the
 integer ID of the hardware thread running the code.#
 [#norm:mhartid_always_rd]#This register must be readable in any implementation.#
 Hart IDs might not necessarily be numbered contiguously in a multiprocessor system, but
 [#norm:mhartid_one_is_zero]#one hart must have a hart ID of zero.#
 [#norm:mhartid_unique]#Hart IDs must be unique within the execution environment.#
 
-.Hart ID (`mhartid`) register
+.Hart ID (csr:mhartid[]) register
 include::images/bytefield/mhartid.edn[]
 
 [NOTE]
@@ -330,43 +324,43 @@ of the largest hart ID used in a system.
 ====
 
 [[sec:mstatus]]
-==== Machine Status (`mstatus` and `mstatush`) Registers
+==== Machine Status (csr:mstatus[] and csr:mstatush[]) Registers
 
-[#norm:mstatus_sz_acc]#The `mstatus` register is an MXLEN-bit read/write register formatted as
-shown in <<mstatusreg-rv32>> for RV32 and <<mstatusreg>> for RV64. `mstatus` must be implemented.#
-The `mstatus` register keeps track of and controls the hart’s current operating state. A
-restricted view of `mstatus` appears as the `sstatus` register in the S-level ISA.
+[#norm:mstatus_sz_acc]#The csr:mstatus[] register is an MXLEN-bit read/write register formatted as
+shown in <<mstatusreg-rv32>> for RV32 and <<mstatusreg>> for RV64. csr:mstatus[] must be implemented.#
+The csr:mstatus[] register keeps track of and controls the hart’s current operating state. A
+restricted view of csr:mstatus[] appears as the csr:sstatus[] register in the S-level ISA.
 
 [[mstatusreg-rv32]]
-.Machine-mode status (`mstatus`) register for RV32
+.Machine-mode status (csr:mstatus[]) register for RV32
 include::images/wavedrom/mstatusreg-rv321.edn[]
 
 [[mstatusreg]]
-.Machine-mode status (`mstatus`) register for RV64
+.Machine-mode status (csr:mstatus[]) register for RV64
 include::images/wavedrom/mstatusreg.edn[]
 
-[#norm:mstatush_sz_acc]#For RV32 only, `mstatush` is a 32-bit read/write register formatted as shown in <<mstatushreg>>.#
-[#norm:mstatush_enc]#Bits 30:4 of `mstatush` generally contain the same fields found in bits 62:36 of `mstatus` for RV64. Fields SD, SXL, and UXL do not exist in `mstatush`.#
+[#norm:mstatush_sz_acc]#For RV32 only, csr:mstatush[] is a 32-bit read/write register formatted as shown in <<mstatushreg>>.#
+[#norm:mstatush_enc]#Bits 30:4 of csr:mstatush[] generally contain the same fields found in bits 62:36 of csr:mstatus[] for RV64. Fields csr::[sd], csr::[sxl], and csr::[uxl] do not exist in `mstatush`.#
 
 [[mstatushreg]]
-.Additional machine-mode status (`mstatush`) register  for RV32.
+.Additional machine-mode status (csr:mstatush[]) register for RV32
 include::images/wavedrom/mstatushreg.edn[]
 
 [[privstack]]
-===== Privilege and Global Interrupt-Enable Stack in `mstatus` register
+===== Privilege and Global Interrupt-Enable Stack in csr:mstatus[] register
 
-[#norm:mstatus_mie_sie_op1]#Global interrupt-enable bits, MIE and SIE, are provided for M-mode and
+[#norm:mstatus_mie_sie_exist]#Global interrupt-enable bits, csr::[mie] and csr::[sie], are provided for M-mode and
 S-mode respectively.# These bits are primarily used to guarantee
 atomicity with respect to interrupt handlers in the current privilege mode.
 
 [NOTE]
 ====
-The global __x__IE bits are located in the low-order bits of `mstatus`,
+The global __x__IE bits are located in the low-order bits of csr:mstatus[],
 allowing them to be atomically set or cleared with a single CSR
 instruction.
 ====
 
-[#norm:mstatus_mie_sie_op2]#When a hart is executing in privilege mode _x_, interrupts are globally
+[#norm:mstatus_mie_sie_op]#When a hart is executing in privilege mode _x_, interrupts are globally
 enabled when __x__IE=1 and globally disabled when __x__IE=0.#
 [#norm:mstatus_xie_intr_en_dis]#Interrupts for lower-privilege modes, __w__<__x__,
 are always globally disabled regardless of the setting of any global __w__IE bit for the
@@ -376,8 +370,8 @@ setting of the global __y__IE bit for the higher-privilege mode.#
 Higher-privilege-level code can use separate per-interrupt enable bits
 to disable selected higher-privilege-mode interrupts before ceding
 control to a lower-privilege mode.
-[#norm:mstatus_sie_spie_rdonly0]#MIE and MPIE must be writable.
-If supervisor mode is not implemented, then SIE and SPIE are read-only 0;
+[#norm:mstatus_sie_spie_rdonly0]#csr::[mie] and csr::[mpie] must be writable.
+If supervisor mode is not implemented, then csr::[sie] and csr::[spie] are read-only 0;
 otherwise, they must be writable.#
 
 [NOTE]
@@ -393,7 +387,7 @@ interrupts has a two-level stack of interrupt-enable bits and privilege modes.
 __x__PIE holds the value of the interrupt-enable bit active prior
 to the trap, and __x__PP holds the previous privilege mode.#
 [#norm:mstatus_xpp_enc]#The __x__PP fields can only hold privilege modes up to _x_#, so
-[#norm:mstatus_mpp_sz]#MPP is two bits wide# and [#norm:mstatus_spp_sz]#SPP is one bit wide.#
+[#norm:mstatus_mpp_sz]#csr::[mpp] is two bits wide# and [#norm:mstatus_spp_sz]#csr::[spp] is one bit wide.#
 [#norm:mstatus_xpie_xie_xpp_trap_op]#When a trap is taken from privilege mode _y_
 into privilege mode _x_, __x__PIE is set to the value of __x__IE; __x__IE is
 set to 0; and __x__PP is set to _y_.#
@@ -408,12 +402,12 @@ to the interrupted context, will save the privilege stack before
 re-enabling interrupts, so only one entry per stack is required.
 ====
 
-An MRET or SRET instruction is used to return from a trap in M-mode or S-mode respectively.
+An insn:mret[] or insn:sret[] instruction is used to return from a trap in M-mode or S-mode respectively.
 [#norm:mstatus_xret_op]#When executing an __x__RET instruction, supposing
 __x__PP holds the value _y_, __x__IE is set to __x__PIE; the privilege mode is
 changed to _y_; __x__PIE is set to 1; and __x__PP is set to the
 least-privileged supported mode (U if U-mode is implemented, else M). If
-__y__{ne}M, __x__RET also sets MPRV=0.#
+__y__{ne}M, __x__RET also sets csr::[mprv]=0.#
 
 [NOTE]
 ====
@@ -439,14 +433,14 @@ and safely manage exceptions within their operational flow.
 [NOTE]
 ====
 M-mode software can determine whether a privilege mode is implemented by
-writing that mode to MPP then reading it back.
+writing that mode to csr::[mpp] then reading it back.
 
 If the machine provides only U and M modes, then only a single hardware
-storage bit is required to represent either 00 or 11 in MPP.
+storage bit is required to represent either 00 or 11 in csr::[mpp].
 ====
 
 [[machine-double-trap]]
-===== Double Trap Control in `mstatus` Register
+===== Double Trap Control in csr:mstatus[] Register
 
 A double trap typically arises during a sensitive phase in trap handling
 operations -- when an exception or interrupt occurs while the trap handler (the
@@ -458,95 +452,95 @@ overwrite of critical state information, resulting in the loss of data needed to
 recover from the initial trap. The trap that caused this critical error
 condition is henceforth called the _unexpected trap_. Trap handlers are designed
 to neither enable interrupts nor cause exceptions during this phase of handling.
-However, managing Hardware-Error exceptions,  which may occur unpredictably,
+However, managing Hardware-Error exceptions, which may occur unpredictably,
 presents significant challenges in trap handler implementation due to the
 potential risk of a double trap.
 
-[#norm:mstatus_mdt_sz_warl]#The M-mode-disable-trap (`MDT`) bit is a WARL field introduced by the Smdbltrp extension.#
-[#norm:mstatus_mdt_rst]#Upon reset, the `MDT` field is set to 1.#
-[#norm:mstatus_mie_clr_by_mdt]#When the `MDT` bit is set to 1 by an explicit CSR write,
-the `MIE` (Machine Interrupt Enable) bit is cleared to 0.#
-[#norm:mstatus_mie_clr_by_mdt_rv64]#For RV64, this clearing occurs regardless of the value written, if any, to the `MIE` bit by the same write.#
-[#norm:mstatus_mie_set_mdt_0]#The `MIE` bit can only be set to 1 by an
-explicit CSR write if the `MDT` bit is already 0#
+[#norm:mstatus_mdt_sz_warl]#The M-mode-disable-trap (csr::[mdt]) bit is a WARL field introduced by the ext:smdbltrp[] extension.#
+[#norm:mstatus_mdt_rst]#Upon reset, the csr::[mdt] field is set to 1.#
+[#norm:mstatus_mie_clr_by_mdt]#When the csr::[mdt] bit is set to 1 by an explicit CSR write,
+the csr::[mie] (Machine Interrupt Enable) bit is cleared to 0.#
+[#norm:mstatus_mie_clr_by_mdt_rv64]#For RV64, this clearing occurs regardless of the value written, if any, to the csr::[mie] bit by the same write.#
+[#norm:mstatus_mie_set_mdt_0]#The csr::[mie] bit can only be set to 1 by an
+explicit CSR write if the csr::[mdt] bit is already 0#
 [#norm:mstatus_mie_set_mdt_0_rv64]#or, for RV64, is being set to 0 by the same write#
-(For RV32, the `MDT` bit is in `mstatush` and the `MIE` bit in `mstatus` register).
+(For RV32, the csr::[mdt] bit is in csr:mstatush[] and the csr::[mie] bit in csr:mstatus[] register).
 
-[#norm:trap_exp]#When a trap is to be taken into M-mode, if the `MDT` bit is currently 0, it is then set to 1, and the trap is delivered as expected.#
-[#norm:trap_unexp_mdt_1]#However, if `MDT` is already set to 1, then this is an _unexpected trap_.#
-[#norm:trap_unexp_rnmi]#When the Smrnmi extension
+[#norm:trap_exp]#When a trap is to be taken into M-mode, if the csr::[mdt] bit is currently 0, it is then set to 1, and the trap is delivered as expected.#
+[#norm:trap_unexp_mdt_1]#However, if csr::[mdt] is already set to 1, then this is an _unexpected trap_.#
+[#norm:trap_unexp_rnmi]#When the ext:smrnmi[] extension
 is implemented, a trap caused by an RNMI is not considered an _unexpected trap_
-irrespective of the state of the `MDT` bit.#
-[#norm:mstatus_mdt_not_set_rnmi]#A trap caused by an RNMI does not set the `MDT` bit.# However,
+irrespective of the state of the csr::[mdt] bit.#
+[#norm:mstatus_mdt_not_set_rnmi]#A trap caused by an RNMI does not set the csr::[mdt] bit.# However,
 [#norm:trap_unexp_mnstatus_nmie_0]#a trap that occurs when executing in M-mode with
-`mnstatus.NMIE` set to 0 is an _unexpected trap_.#
+csr:mnstatus[nmie] set to 0 is an _unexpected trap_.#
 
-[#norm:trap_unexp_hndl_lead-in]#In the event of a _unexpected trap_, the handling is as follows:#
+[#norm:trap_unexp_hndl_lead_in]#In the event of an _unexpected trap_, the handling is as follows:#
 
-* [#norm:trap_unexp_hndl_rnmi]#When the Smrnmi extension is implemented and `mnstatus.NMIE` is 1, the hart
-  traps to the RNMI handler. To deliver this trap, the `mnepc` and `mncause`
-  registers are written with the values that the _unexpected trap_ would have
-  written to the `mepc` and `mcause` registers respectively. The privilege
-  mode information fields in the `mnstatus` register are written to indicate
-  M-mode and its `NMIE` field is set to 0.#
+* [#norm:trap_unexp_hndl_rnmi]#When the Smrnmi extension is implemented and csr:mnstatus[nmie] is 1, the hart
+  traps to the RNMI interrupt trap handler. To deliver this trap, the csr:mnepc[] and
+  csr:mncause[] registers are written with the values that the _unexpected trap_ would have
+  written to the csr:mepc[] and csr:mcause[] registers respectively. The privilege
+  mode information fields in the csr:mnstatus[] register are written to indicate
+  M-mode and its csr::[nmie] field is set to 0.#
 
 [NOTE]
 ====
-The consequence of this specification is that on occurrence of double trap the
+The consequence of this specification is that on the occurrence of a double trap the
 RNMI handler is not provided with information that a trap reports in the
-`mtval` and the `mtval2` registers. This information, if needed, can be obtained
-by the RNMI handler by decoding the instruction at the address in `mnepc` and
+csr:mtval[] and the csr:mtval2[] registers. This information, if needed, can be obtained
+by the RNMI handler by decoding the instruction at the address in csr:mnepc[] and
 examining its source register contents.
 ====
 
-* [#norm:trap_unexp_hndl_no_rnmi]#When the Smrnmi extension is not implemented, or if the Smrnmi extension is
-  implemented and `mnstatus.NMIE` is 0, the hart enters a critical-error state
+* [#norm:trap_unexp_hndl_no_rnmi]#When the ext:smrnmi[] extension is not implemented, or if the ext:smrnmi[] extension is
+  implemented and csr:mnstatus[nmie] is 0, the hart enters a critical-error state
   without updating any architectural state, including the `pc`. This state
   involves ceasing execution, disabling all interrupts (including NMIs), and
-  asserting a `critical-error` signal to the platform.# Whether performance
+  asserting a "`critical-error`" signal to the platform.# Whether performance
   counters and timers are updated in the critical-error state is UNSPECIFIED.
 
 [NOTE]
 ====
-[#norm:critical_error]#The actions performed by the platform when a hart asserts a `critical-error` signal
+The actions performed by the platform when a hart asserts a "`critical-error`" signal
 are platform-specific. The range of possible actions include restarting
-the affected hart or restarting the entire platform, among others.#
+the affected hart or restarting the entire platform, among others.
 ====
 
-When the Smdbltrp extension is implemented, executing an `MRET` instruction, or executing
-an `SRET` instruction while the current privilege mode is M, has the following additional
+When the ext:smdbltrp[] extension is implemented, executing an insn:mret[] instruction, or executing
+an insn:sret[] instruction while the current privilege mode is M, has the following additional
 effects.
-[#norm:mstatus_mdt_clr_mret_sret]#The `MDT` bit is set to 0.#
-[#norm:sstatus_sdt_clr_mret_sret]#If the Ssdbltrp extension is also implemented, and the new privilege mode is U, VS, or VU, then `sstatus.SDT` is also set to 0.#
-[#norm:vsstatus_sdt_clr_mret_sret]#Additionally, if it is VU, then `vsstatus.SDT` is also set to 0.#
+[#norm:mstatus_mdt_clr_mret_sret]#The csr::[mdt] bit is set to 0.#
+[#norm:sstatus_sdt_clr_mret_sret]#If the Ssdbltrp extension is also implemented, and the new privilege mode is U, VS, or VU, then csr:sstatus[sdt] is also set to 0.#
+[#norm:vsstatus_sdt_clr_mret_sret]#Additionally, if it is VU, then csr:vsstatus[sdt] is also set to 0.#
 
-[#norm:mstatus_mdt_clr_mnret]#When the Smdbltrp extension is implemented, the `MNRET` instruction, provided by the Smrnmi extension, sets the `MDT` bit to 0 if the new privilege mode is not M.#
-[#norm:sstatus_sdt_clr_mnret]#If the Ssdbltrp extension is also implemented, and the new privilege mode is U, VS, or VU, then `sstatus.SDT` is also set to 0.#
-[#norm:vsstatus_sdt_clr_mnret]#Additionally, if it is VU, then `vsstatus.SDT` is also set to 0.#
+[#norm:mstatus_mdt_clr_mnret]#When the ext:smdbltrp[] extension is implemented, the insn:mnret[] instruction, provided by the ext:smrnmi[] extension, sets the csr::[mdt] bit to 0 if the new privilege mode is not M.#
+[#norm:sstatus_sdt_clr_mnret]#If the ext:ssdbltrp[] extension is also implemented, and the new privilege mode is U, VS, or VU, then csr:sstatus[sdt] is also set to 0.#
+[#norm:vsstatus_sdt_clr_mnret]#Additionally, if it is VU, then csr:vsstatus[sdt] is also set to 0.#
 
 [[xlen-control]]
-===== Base ISA Control in `mstatus` Register
+===== Base ISA Control in csr:mstatus[] Register
 
-[#norm:mstatus_sxl_uxl_warl_op]#For RV64 harts, the SXL and UXL fields are *WARL* fields that control the
+[#norm:mstatus_sxl_uxl_warl_op]#For RV64 harts, the csr::[sxl] and csr::[uxl] fields are *WARL* fields that control the
 value of XLEN for S-mode and U-mode, respectively.#
-[#norm:mstatus_sxl_uxl_enc]#The encoding of these fields is the same as the MXL field of `misa`, shown in <<norm:misa_mxl_enc>>.#
+[#norm:mstatus_sxl_uxl_enc]#The encoding of these fields is the same as the csr::[mxl] field of csr:misa[], shown in <<norm:misa_mxl_enc>>.#
 [#norm:sxlen_uxlen]#The effective XLEN in S-mode and U-mode are termed _SXLEN_ and _UXLEN_, respectively.#
 
 [[norm:mstatus_sxl_uxl_sxlen_uxlen_mxlen32]]
-When MXLEN=32, the SXL and UXL fields do not exist, and SXLEN=32 and UXLEN=32.
+When MXLEN=32, the csr::[sxl] and csr::[uxl] fields do not exist, and SXLEN=32 and UXLEN=32.
 
-[#norm:mstatus_sxl_acc_mxlen64]#When MXLEN=64, if S-mode is not supported, then SXL is read-only zero.
+[#norm:mstatus_sxl_acc_mxlen64]#When MXLEN=64, if S-mode is not supported, then csr::[sxl] is read-only zero.
 Otherwise, it is a *WARL* field that encodes the current value of SXLEN.#
-In particular, [#norm:mstatus_sxl_rdonly_mxlen64]#an implementation may make SXL be a read-only field whose
+In particular, [#norm:mstatus_sxl_rdonly_mxlen64]#an implementation may make csr::[sxl] be a read-only field whose
 value always ensures that SXLEN=MXLEN.#
 
-[#norm:mstatus_uxl_acc_mxlen64]#When MXLEN=64, if U-mode is not supported, then UXL is read-only zero.
+[#norm:mstatus_uxl_acc_mxlen64]#When MXLEN=64, if U-mode is not supported, then csr::[uxl] is read-only zero.
 Otherwise, it is a *WARL* field that encodes the current value of UXLEN.#
-In particular, [#norm:mstatus_uxl_rdonly_mxlen64]#an implementation may make UXL be a read-only field whose
+In particular, [#norm:mstatus_uxl_rdonly_mxlen64]#an implementation may make csr::[uxl] be a read-only field whose
 value always ensures that UXLEN=MXLEN or UXLEN=SXLEN.#
 
 [[norm:mstatus_uxl_legal_vals_smode]]
-If S-mode is implemented, the set of legal values that the UXL field may
+If S-mode is implemented, the set of legal values that the csr::[uxl] field may
 assume excludes those that would cause UXLEN to be greater than SXLEN.
 
 [[norm:xlen_reduction_op]]
@@ -569,16 +563,15 @@ always be a software bug, but machine operation is well-defined even in
 this case.
 ====
 
-[[norm:xlen_reduction_hint_op1]]
+[[norm:xlen_reduction_hint_op]]
 Some HINT instructions are encoded as integer computational instructions that
 overwrite their destination register with its current value, e.g.,
-`c.addi x8, 0`.
+insn:c.addi[x8,0].
 When such a HINT is executed with XLEN < MXLEN and bits MXLEN..XLEN of the
 destination register not all equal to bit XLEN-1, it is implementation-defined
 whether bits MXLEN..XLEN of the destination register are unchanged or are
 overwritten with copies of bit XLEN-1.
 
-[[norm:xlen_reduction_hint_op2]]
 NOTE: This definition allows implementations to elide register write-back for
 some HINTs, while allowing them to execute other HINTs in the same manner as
 other integer computational instructions.
@@ -586,107 +579,108 @@ The implementation choice is observable only by privilege modes with an XLEN
 setting greater than the current XLEN; it is invisible to the current
 privilege mode.
 
-===== Memory Privilege in `mstatus` Register
+===== Memory Privilege in csr:mstatus[] Register
 
-The MPRV (Modify PRiVilege) bit modifies the _effective privilege mode_,
+The csr::[mprv] (Modify PRiVilege) bit modifies the _effective privilege mode_,
 i.e., the privilege level at which explicit memory accesses execute.
-[#norm:mstatus_mprv_ldst_op]#When MPRV=0, explicit memory accesses
+[#norm:mstatus_mprv_ldst_op]#When csr::[mprv]=0, explicit memory accesses
 behave as normal, using the translation and
-protection mechanisms of the current privilege mode. When MPRV=1, load
+protection mechanisms of the current privilege mode. When csr::[mprv]=1, load
 and store memory addresses are translated and protected, and endianness
-is applied, as though the current privilege mode were set to MPP.#
+is applied, as though the current privilege mode were set to csr::[mpp].#
 [#norm:mstatus_mprv_inst_xlat_op]#Instruction address-translation and protection are unaffected by the
-setting of MPRV.#
-[#norm:mstatus_mprv_rdonly0_no_umode]#MPRV is read-only 0 if U-mode is not supported; otherwise, it must be writable.#
+setting of csr::[mprv].#
+[#norm:mstatus_mprv_rdonly0_no_umode]#csr::[mprv] is read-only 0 if U-mode is not supported; otherwise, it must be writable.#
 
-[#norm:mstatus_mprv_clr_mret_sret_less_priv]#An MRET or SRET instruction that changes the privilege mode to a mode
-less privileged than M also sets MPRV=0.#
+[#norm:mstatus_mprv_clr_mret_sret_less_priv]#An insn:mret[] or insn:sret[] instruction that changes the privilege mode to a mode
+less privileged than M also sets csr::[mprv]=0.#
 
-The MXR (Make eXecutable Readable) bit modifies the privilege with which loads access virtual memory.
-[#norm:mstatus_mxr_op]#When MXR=0, only loads from pages marked readable (R=1 in <<sv32pte>>) will succeed.
-When MXR=1, loads from pages marked either readable or executable (R=1 or
-X=1) will succeed.  MXR has no effect when page-based virtual memory is not in effect.#
-[#norm:mstatus_mxr_rdonly0_no_smode]#MXR is read-only 0 if S-mode is not supported or if `satp`.MODE is read-only 0; otherwise, it must be writable.#
+The csr::[mxr] (Make eXecutable Readable) bit modifies the privilege with which loads access virtual memory.
+[#norm:mstatus_mxr_op]#When csr::[mxr]=0, only loads from pages marked readable (R=1 in <<sv32pte>>) will succeed.
+When csr::[mxr]=1, loads from pages marked either readable or executable (R=1 or
+X=1) will succeed.
+csr::[mxr] only affects loads whose effective privilege mode is less than M.#
+[#norm:mstatus_mxr_rdonly0_no_smode]#csr::[mxr] is read-only 0 if S-mode is not supported or if csr:satp[mode] is read-only 0; otherwise, it must be writable.#
 
 [NOTE]
 ====
-The MPRV and MXR mechanisms were conceived to improve the efficiency of
+The csr::[mprv] and csr::[mxr] mechanisms were conceived to improve the efficiency of
 M-mode routines that emulate missing hardware features, e.g., misaligned
-loads and stores. MPRV obviates the need to perform address translation
-in software. MXR allows instruction words to be loaded from pages marked
+loads and stores. csr::[mprv] obviates the need to perform address translation
+in software. csr::[mxr] allows instruction words to be loaded from pages marked
 execute-only.
 
-The current privilege mode and the privilege mode specified by MPP might
-have different XLEN settings. When MPRV=1, load and store memory
+The current privilege mode and the privilege mode specified by csr::[mpp] might
+have different XLEN settings. When csr::[mprv]=1, load and store memory
 addresses are treated as though the current XLEN were set to MPP’s XLEN,
 following the rules in <<xlen-control>>.
 ====
-The SUM (permit Supervisor User Memory access) bit modifies the
+The csr::[sum] (permit Supervisor User Memory access) bit modifies the
 privilege with which S-mode loads and stores access virtual memory.
-[#norm:mstatus_sum_op]#When SUM=0, S-mode memory accesses to pages that are accessible by U-mode
-(U=1 in <<sv32pte>>) will fault. When SUM=1, these accesses are permitted.#
-[#norm:mstatus_sum_op_no-vm]#SUM has no effect when page-based virtual memory is not in effect.#
-Note that, [#norm:mstatus_sum_op_mprv_mpp]#while SUM is ordinarily ignored when not
-executing in S-mode, it _is_ in effect when MPRV=1 and MPP=S.#
-[#norm:mstatus_sum_rdonly0]#SUM is read-only 0 if S-mode is not supported or if `satp`.MODE is read-only 0; otherwise, it must be writable.#
+[#norm:mstatus_sum_op]#When csr::[sum]=0, S-mode memory accesses to pages that are accessible by U-mode
+(U=1 in <<sv32pte>>) will fault. When csr::[sum]=1, these accesses are permitted.#
+[#norm:mstatus_sum_op_no_vm]#csr::[sum] has no effect when page-based virtual memory is not in effect.#
+Note that, [#norm:mstatus_sum_op_mprv_mpp]#while csr::[sum] is ordinarily ignored when not
+executing in S-mode, it _is_ in effect when csr::[mprv]=1 and csr::[mpp]=S.#
+[#norm:mstatus_sum_rdonly0]#csr::[sum] is read-only 0 if S-mode is not supported or if csr:satp[mode] is read-only 0; otherwise, it must be writable.#
 
 [[norm:mstatus_mxr_sum_op_acc_fault]]
-The MXR and SUM mechanisms only affect the interpretation of permissions
+The csr::[mxr] and csr::[sum] mechanisms only affect the interpretation of permissions
 encoded in page-table entries. In particular, they have no impact on
 whether access-fault exceptions are raised due to PMAs or PMP.
 
-===== Endianness Control in `mstatus` and `mstatush` Registers
+===== Endianness Control in csr:mstatus[] and csr:mstatush[] Registers
 
-[#norm:mstatus_mstatush_xbe_warl]#The MBE, SBE, and UBE bits in `mstatus` and `mstatush` are *WARL* fields that
+[#norm:mstatus_mstatush_xbe_warl]#The csr::[mbe], csr::[sbe], and csr::[ube] bits in csr:mstatus[] and csr:mstatush[] are *WARL* fields that
 control the endianness of memory accesses other than instruction fetches.
 Each may be read/write or read-only.#
 
 [#norm:endianness_inst_fetch_little]#Instruction fetches are always little-endian.#
 
 [[norm:mstatus_mbe_op]]
-MBE controls whether non-instruction-fetch memory accesses made from
-M-mode (assuming `mstatus`.MPRV=0) are little-endian (MBE=0) or
-big-endian (MBE=1).
+csr::[mbe] controls whether non-instruction-fetch memory accesses made from
+M-mode (assuming csr:mstatus[mprv]=0) are little-endian (csr::[mbe]=0) or
+big-endian (csr::[mbe]=1).
 
 [[norm:mstatus_sbe_op]]
-If S-mode is not supported, SBE is read-only 0. Otherwise, SBE controls
+If S-mode is not supported, csr::[sbe] is read-only 0. Otherwise, csr::[sbe] controls
 whether explicit load and store memory accesses made from S-mode are
-little-endian (SBE=0) or big-endian (SBE=1).
+little-endian (csr::[sbe]=0) or big-endian (csr::[sbe]=1).
 
 [[norm:mstatus_ube_op]]
-If U-mode is not supported, UBE is read-only 0. Otherwise, UBE controls
+If U-mode is not supported, csr::[ube] is read-only 0. Otherwise, UBE controls
 whether explicit load and store memory accesses made from U-mode are
-little-endian (UBE=0) or big-endian (UBE=1).
+little-endian (csr::[ube]=0) or big-endian (csr::[ube]=1).
 
 [#norm:mstatus_sbe_implicit]#For _implicit_ accesses to supervisor-level memory management data
-structures, such as page tables, endianness is always controlled by SBE.#
-[#norm:mstatus_sbe_change_fence]#Since changing SBE alters the implementation’s interpretation of these
+structures, such as page tables, endianness is always controlled by csr::[sbe].#
+[#norm:mstatus_sbe_change_fence]#Since changing csr::[sbe] alters the implementation’s interpretation of these
 data structures, if any such data structures remain in use across a
-change to SBE, M-mode software must follow such a change to SBE by
-executing an SFENCE.VMA instruction with _rs1_=`x0` and _rs2_=`x0`.#
+change to csr::[sbe], M-mode software must follow such a change to csr::[sbe] by
+executing an insn:sfence.vma[] instruction with _rs1_=`x0` and _rs2_=`x0`.#
 
 [NOTE]
 ====
 Only in contrived scenarios will a given memory-management data
 structure be interpreted as both little-endian and big-endian. In
-practice, SBE will only be changed at runtime on world switches, in
+practice, csr::[sbe] will only be changed at runtime on world switches, in
 which case neither the old nor new memory-management data structure will
 be reinterpreted in a different endianness. In this case, no additional
-SFENCE.VMA is necessary, beyond what would ordinarily be required for a
+insn:sfence.vma[] is necessary, beyond what would ordinarily be required for a
 world switch.
 ====
 
-[#norm:mstatus_sbe_rocopy]#If S-mode is supported, an implementation may make SBE be a read-only
-copy of MBE.#
-[#norm:mstatus_ube_rocopy]#If U-mode is supported, an implementation may make UBE be a
-read-only copy of either MBE or SBE.#
+[#norm:mstatus_sbe_rocopy]#If S-mode is supported, an implementation may make csr::[sbe] be a read-only
+copy of csr::[mbe].#
+[#norm:mstatus_ube_rocopy]#If U-mode is supported, an implementation may make csr::[ube] be a
+read-only copy of either csr::[mbe] or csr::[sbe].#
 
 [NOTE]
 ====
 An implementation supports only little-endian memory accesses if fields
-MBE, SBE, and UBE are all read-only 0. An implementation supports only
-big-endian memory accesses (aside from instruction fetches) if MBE is
-read-only 1 and SBE and UBE are each read-only 1 when S-mode and U-mode
+csr::[mbe], csr::[sbe], and csr::[ube] are all read-only 0. An implementation supports only
+big-endian memory accesses (aside from instruction fetches) if csr::[mbe] is
+read-only 1 and csr::[sbe] and csr::[ube] are each read-only 1 when S-mode and U-mode
 are supported.
 
 '''
@@ -729,69 +723,67 @@ stores.
 ====
 
 [[virt-control]]
-===== Virtualization Support in `mstatus` Register
+===== Virtualization Support in csr:mstatus[] Register
 
-[[norm:mstatus_tvm_warl_op]]
-The TVM (Trap Virtual Memory) bit is a *WARL* field that supports intercepting
-supervisor virtual-memory management operations. When TVM=1, attempts to
-read or write the `satp` CSR or execute an SFENCE.VMA or SINVAL.VMA
+[#norm:mstatus_tvm_warl]#The csr::[tvm] (Trap Virtual Memory) bit is a *WARL* field that supports intercepting
+supervisor virtual-memory management operations.# [#norm:mstatus_tvm_op]#When csr::[tvm]=1, attempts to
+read or write the csr:satp[] CSR or execute an insn:sfence.vma[] or insn:sinval.vma[]
 instruction while executing in S-mode will raise an illegal-instruction
-exception. When TVM=0, these operations are permitted in S-mode. TVM is
-read-only 0 when S-mode is not supported or if `satp`.MODE is read-only 0;
-otherwise, it must be writable.
+exception. When csr::[tvm]=0, these operations are permitted in S-mode.# [#norm:mstatus_tvm_acc]#csr::[tvm] is
+read-only 0 when S-mode is not supported or if csr:satp[mode] is read-only 0;
+otherwise, it must be writable.#
 
 [NOTE]
 ====
-The TVM mechanism improves virtualization efficiency by permitting guest
+The csr::[tvm] mechanism improves virtualization efficiency by permitting guest
 operating systems to execute in S-mode, rather than classically
 virtualizing them in U-mode. This approach obviates the need to trap
 accesses to most S-mode CSRs.
 
-Trapping `satp` accesses and the SFENCE.VMA and SINVAL.VMA instructions
+Trapping csr:satp[] accesses and the insn:sfence.vma[] and insn:sinval.vma[] instructions
 provides the hooks necessary to lazily populate shadow page tables.
 ====
 
-[#norm:mstatus_tw_warl]#The TW (Timeout Wait) bit is a *WARL* field that supports intercepting the WFI
-instruction (see <<wfi>>).#
-[#norm:mstatus_tw_op]#When TW=0, the WFI
-instruction may execute in modes less privileged than M when not prevented for
-some other reason. When TW=1, then if WFI is executed in any
+[#norm:mstatus_tw_warl]#The csr::[tw] (Timeout Wait) bit is a *WARL* field that supports intercepting the
+insn:wfi[] instruction (see <<wfi>>).#
+[#norm:mstatus_tw_op]#When csr::[tw]=0, the insn:wfi[] instruction may execute in modes less privileged than M when not prevented for
+some other reason. When csr::[tw]=1, then if insn:wfi[] is executed in any
 less-privileged mode, and it does not complete within an
-implementation-specific, bounded time limit, the WFI instruction causes
+implementation-specific, bounded time limit, the insn:wfi[] instruction causes
 an illegal-instruction exception.#
-[#norm:mstatus_tw_always_illegal]#An implementation may have WFI always
+[#norm:mstatus_tw_always_illegal]#An implementation may have insn:wfi[] always
 raise an illegal-instruction exception in modes less privileged than M when
-TW=1, even if there are pending globally-disabled interrupts when the
+csr::[tw]=1, even if there are pending globally-disabled interrupts when the
 instruction is executed.#
-[#norm:mstatus_tw_acc]#TW is read-only 0 when there are no modes less privileged than M;
+[#norm:mstatus_tw_acc]#csr::[tw] is read-only 0 when there are no modes less privileged than M;
 otherwise, it must be writable.#
 
 [NOTE]
 ====
-Trapping the WFI instruction can trigger a world switch to another guest
+Trapping the insn:wfi[] instruction can trigger a world switch to another guest
 OS, rather than wastefully idling in the current guest.
 ====
 
-[#norm:mstatus_tw_umode_op]#When S-mode is implemented, then executing WFI in U-mode causes an
-illegal-instruction exception, regardless of the value of the TW bit, unless the
+[#norm:mstatus_tw_umode_op]#When S-mode is implemented, then executing insn:wfi[] in U-mode causes an
+illegal-instruction exception, regardless of the value of the csr::[tw] bit, unless the
 instruction completes within an implementation-specific, bounded time limit.#
 
-[#norm:mstatus_tsr_warl]#The TSR (Trap SRET) bit is a *WARL* field that supports intercepting the
-supervisor exception return instruction, SRET.#
-[#norm:mstatus_tsr_op]#When TSR=1, attempts to
-execute SRET while executing in S-mode will raise an illegal-instruction
-exception. When TSR=0, this operation is permitted in S-mode.#
-[#norm:mstatus_tsr_acc]#TSR is read-only 0 when S-mode is not supported;
+[#norm:mstatus_tsr_warl]#The csr::[tsr] (Trap insn:sret[]) bit is a *WARL* field that supports intercepting the
+supervisor exception return instruction, insn:sret[].#
+[#norm:mstatus_tsr_op]#When csr::[tsr]=1, attempts to
+execute insn:sret[] while executing in S-mode will raise an illegal-instruction
+exception. When csr::[tsr]=0, this operation is permitted in S-mode.#
+[#norm:mstatus_tsr_acc]#csr::[tsr] is read-only 0 when S-mode is not supported;
 otherwise, it must be writable.#
 
 [NOTE]
 ====
-Trapping SRET is necessary to emulate the hypervisor extension (see
+Trapping insn:sret[] is necessary to emulate the hypervisor extension (see
 <<hypervisor>>) on implementations that do not
 provide it.
 ====
 
-===== Extension Context Status in `mstatus` Register
+===== Extension Context Status in csr:mstatus[] Register
 
 Supporting substantial extensions is one of the primary goals of RISC-V,
 and hence we define a standard interface to allow unchanged
@@ -800,23 +792,23 @@ arbitrary user-mode state extensions.
 
 [NOTE]
 ====
-To date, the V extension is the only standard extension that defines
+To date, the ext:v[] extension is the only standard extension that defines
 additional state beyond the floating-point CSR and data registers.
 ====
 
-[#norm:mstatus_fs_vs_warl]#The FS[1:0] and VS[1:0] *WARL* fields#
-and the XS[1:0] read-only field are used
+[#norm:mstatus_fs_vs_warl]#The csr::[fs][1:0] and csr::[vs][1:0] *WARL* fields
+and the csr::[xs][1:0] read-only field are used
 to reduce the cost of context save and restore by setting and tracking
 the current state of the floating-point unit and any other user-mode
-extensions respectively.
-[#norm:mstatus_fs_op]#The FS field encodes the status of the
+extensions respectively.#
+[#norm:mstatus_fs_op]#The csr::[fs] field encodes the status of the
 floating-point unit state, including the floating-point registers
-`f0`–`f31` and the CSRs `fcsr`, `frm`, and `fflags`.#
-[#norm:mstatus_vs_op]#The VS field encodes the status of the
+`f0`{endash}``f31`` and the CSRs csr:fcsr[], csr:frm[], and csr:fflags[].#
+[#norm:mstatus_vs_op]#The csr::[vs] field encodes the status of the
 vector extension state, including the vector
-registers `v0`–`v31` and the CSRs `vcsr`, `vxrm`, `vxsat`, `vstart`,
-`vl`, `vtype`, and `vlenb`.#
-[#norm:mstatus_xs_op1]#The XS field encodes the status of
+registers `v0`{endash}``v31`` and the CSRs csr:vcsr[], csr:vxrm[], csr:vxsat[], csr:vstart[],
+csr:vl[], csr:vtype[], and csr:vlenb[].#
+[#norm:mstatus_xs_encodes_op]#The csr::[xs] field encodes the status of
 additional user-mode extensions and associated state.#
 These fields can be checked by a context switch routine to quickly determine whether a
 state save or restore is required. If a save or restore is required,
@@ -830,7 +822,7 @@ save/restore state in either or both of the floating-point unit or other
 extensions, so provides a fast check via the SD bit.
 ====
 
-The FS, VS, and XS fields use the same status encoding as shown in
+The csr::[fs], csr::[vs], and csr::[xs] fields use the same status encoding as shown in
 <<norm:mstatus_fs_vs_xs_enc>>, with the four possible status
 values being Off, Initial, Clean, and Dirty.
 
@@ -839,63 +831,55 @@ values being Off, Initial, Clean, and Dirty.
 [%autowidth,float="center",align="center",cols=">,<,<",options="header",]
 |===
 |Status |FS and VS Meaning |XS Meaning
-|0 +
-1 +
-2 +
-3
-|Off +
-Initial +
-Clean +
-Dirty
-|All off +
-None dirty or clean, some on +
-None dirty, some clean +
-Some dirty
+|0 |Off     |All off
+|1 |Initial |None dirty or clean, some on
+|2 |Clean   |None dirty, some clean
+|3 |Dirty   |Some dirty
 |===
 
 [[norm:mstatus_fs_acc1]]
-If the F extension is implemented, the FS field shall not be read-only zero.
+If the ext:f[] extension is implemented, the csr::[fs] field shall not be read-only zero.
 
-[#norm:mstatus_fs_acc2]#If neither the F extension nor S-mode is implemented, then FS is read-only zero.#
-[#norm:mstatus_fs_rdonly0_s_no_f]#If S-mode is implemented but the F extension is not, FS
-may optionally be read-only zero.#
+[#norm:mstatus_fs_acc2]#If neither the ext:f[] extension nor S-mode is implemented, then csr::[fs] is read-only zero.#
+[#norm:mstatus_fs_rdonly0_s_no_F]#If S-mode is implemented but the ext:f[] extension is not,
+csr::[fs] may optionally be read-only zero.#
 
 [NOTE]
 ====
-Implementations with S-mode but without the F extension are permitted,
-but not required, to make the FS field be read-only zero. Some such
-implementations will choose _not_ to have the FS field be read-only
-zero, so as to enable emulation of the F extension for both S-mode and
+Implementations with S-mode but without the ext:f[] extension are permitted,
+but not required, to make the csr::[fs] field be read-only zero. Some such
+implementations will choose _not_ to have the csr::[fs] field be read-only
+zero, so as to enable emulation of the ext:f[] extension for both S-mode and
 U-mode via invisible traps into M-mode.
 ====
 
 [[norm:mstatus_vs_acc1]]
-If the `v` registers are implemented, the VS field shall not be read-only zero.
+If the `v` registers are implemented, the csr::[vs] field shall not be read-only zero.
 
-[#norm:mstatus_vs_acc2]#If neither the `v` registers nor S-mode is implemented, then VS is
+[#norm:mstatus_vs_acc2]#If neither the `v` registers nor S-mode is implemented, then csr::[vs] is
 read-only zero.#
-[#norm:mstatus_vs_rdonly0_s_no_v]#If S-mode is implemented but the `v` registers are not,
-VS may optionally be read-only zero.#
+[#norm:mstatus_vs_rdonly0_s_no_V]#If S-mode is implemented but the `v` registers are not,
+csr::[vs] may optionally be read-only zero.#
 
 [#norm:mstatus_xs_acc]#In harts without additional user extensions requiring new state, the
-XS field is read-only zero.#
+csr::[xs] field is read-only zero.#
 [#norm:mstatus_xs_equiv]#Every additional extension with state
-provides a CSR field that encodes the equivalent of the XS states.#
-[#norm:mstatus_xs_op2]#The XS field represents a summary of all extensions' status as shown in
+provides a CSR field that encodes the equivalent of the csr::[xs] states.#
+[#norm:mstatus_xs_summary_op]#The csr::[xs] field represents a summary of all extensions' status as shown in
 <<norm:mstatus_fs_vs_xs_enc>>.#
 
 [NOTE]
 ====
-The XS field effectively reports the maximum status value across all
+The csr::[xs] field effectively reports the maximum status value across all
 user-extension status fields, though individual extensions can use a
-different encoding than XS.
+different encoding than csr::[xs].
 ====
 
-[#norm:mstatus_sd_acc]#The SD bit is a read-only bit# that
-[#norm:mstatus_sd_op1]#summarizes whether either the FS, VS,
-or XS fields signal the presence of some dirty state that will require
+[#norm:mstatus_sd_acc]#The csr::[sd] bit is a read-only bit# that
+[#norm:mstatus_sd_summary_op]#summarizes whether either the csr::[fs], csr::[vs],
+or csr::[xs] fields signal the presence of some dirty state that will require
 saving extended user context to memory.#
-[#norm:mstatus_sd_rdonly0]#If FS, XS, and VS are all read-only zero, then SD is also always zero.#
+[#norm:mstatus_sd_rdonly0]#If csr::[fs], csr::[vs], and csr::[xs] are all read-only zero, then csr::[sd] is also always zero.#
 
 [#norm:mstatus_fs_vs_xs_off_op]#When an extension's status is set to Off, any instruction that attempts
 to read or write the corresponding state will cause an
@@ -918,12 +902,13 @@ hole, but this can be done without accessing memory. For example, the
 floating-point registers can all be initialized to the immediate value
 0.
 
-The FS and XS fields are read by the privileged code before saving the
-context. The FS field is set directly by privileged code when resuming a
-user context, while the XS field is set indirectly by writing to the
-status register of the individual extensions.
-[#norm:mstatus_fs_vs_xs_update_indep_priv]#The status fields will
-also be updated during execution of instructions, regardless of privilege mode.#
+The csr::[fs], csr::[vs], and csr::[xs] fields are read by the privileged code
+before saving the context.
+The csr::[fs] and csr::[vs] fields are set directly by privileged code when
+resuming a user context, while the csr::[xs] field is set indirectly by
+writing to the status register of the individual extensions.
+[#norm:mstatus_fs_vs_xs_update_indep_priv]#The status fields are
+also updated during execution of instructions, regardless of privilege mode.#
 
 Extensions to the user-mode ISA often include additional user-mode
 state, and this state can be considerably larger than the base integer
@@ -950,9 +935,9 @@ back on. A user-mode instruction to turn a unit on must also ensure the
 unit's state is properly initialized, as the unit might have been used
 by another context meantime.
 
-[#norm:mstatus_fs_wr]#Changing the setting of FS has no effect on the contents of the
-floating-point register state. In particular, setting FS=Off does not
-destroy the state, nor does setting FS=Initial clear the contents.# Similarly,
+[#norm:mstatus_fs_wr]#Changing the setting of csr::[fs] has no effect on the contents of the
+floating-point register state. In particular, setting csr::[fs]=Off does not
+destroy the state, nor does setting csr::[fs]=Initial clear the contents.# Similarly,
 [#norm:mstatus_vs_wr]#the setting of VS has no effect on the contents of the vector
 register state.#
 Other extensions, however, might not preserve state when set to Off.
@@ -965,37 +950,37 @@ that do not mutate the floating-point state may cause the state to
 transition from Initial or Clean to Dirty.#
 On other implementations,
 [#norm:mstatus_fs_no_dirty_track]#dirtiness might not be tracked at all, in which case the valid FS states
-are Off and Dirty, and an attempt to set FS to Initial or Clean causes
+are Off and Dirty, and an attempt to set csr::[fs] to Initial or Clean causes
 it to be set to Dirty.#
 
 [NOTE]
 ====
-This definition of FS does not disallow setting FS to Dirty as a result
+This definition of csr::[fs] does not disallow setting csr::[fs] to Dirty as a result
 of errant speculation. Some platforms may choose to disallow
-speculatively writing FS to close a potential side channel.
+speculatively writing csr::[fs] to close a potential side channel.
 ====
 
 [#norm:mstatus_fs_no_change_dirty]#If an instruction explicitly or implicitly writes a floating-point
-register or the `fcsr` but does not alter its contents, and FS=Initial
-or FS=Clean, it is implementation-defined whether FS transitions to
+register or the csr:fcsr[] but does not alter its contents, and csr::[fs]=Initial
+or csr::[fs]=Clean, it is implementation-defined whether FS transitions to
 Dirty.#
 
 [#norm:mstatus_vs_imprecise]#Implementations may choose to track the dirtiness of the vector register
-state in an analogous imprecise fashion, including possibly setting VS
-to Dirty when software attempts to set VS=Initial or VS=Clean.#
-[#norm:mstatus_vs_no_change_dirty]#When VS=Initial or VS=Clean, it is implementation-defined whether an
+state in an analogous imprecise fashion, including possibly setting
+csr::[vs] to Dirty when software attempts to set csr::[vs]=Initial or csr::[vs]=Clean.#
+[#norm:mstatus_vs_no_change_dirty]#When csr::[vs]=Initial or csr::[vs]=Clean, it is implementation-defined whether an
 instruction that writes a vector register or vector CSR but does not
-alter its contents causes VS to transition to Dirty.#
+alter its contents causes csr::[vs] to transition to Dirty.#
 
 <<fsxsstates>> shows all the possible state
-transitions for the FS, VS, or XS status bits. Note that the standard
+transitions for the csr::[fs], csr::[vs], or csr::[xs] status bits. Note that the standard
 floating-point and vector extensions do not support user-mode
 unconfigure or disable/enable instructions.
 
 <<<
 
 [[fsxsstates]]
-.FS, VS, and XS state transitions.
+.csr::[fs], csr::[vs], and csr::[xs] state transitions
 [width=75,align=center,float=center,cols="<,<,<,<,<"]
 |===
 |Current State +
@@ -1130,22 +1115,22 @@ of the standard calling convention, and so user-mode software cannot
 know when it is safe to disable the floating-point unit.
 ====
 
-The XS field provides a summary of all added extension state, but
+The csr::[xs] field provides a summary of all added extension state, but
 additional microarchitectural bits might be maintained in the extension
 to further reduce context save and restore overhead.
 
-The SD bit is read-only and is set when either the FS, VS, or XS bits
-encode a Dirty state (i.e., `SD=(FS==0b11 OR XS==0b11 OR VS==0b11)`). This
+[#norm:mstatus_sd_formula]#The csr::[sd] bit is read-only and is set when either the csr::[fs], csr::[vs], or csr::[xs] bits
+encode a Dirty state (i.e., csr::[sd]=(csr::[fs]==0b11 OR csr::[xs]==0b11 OR csr::[vs]==0b11)).# This
 allows privileged code to quickly determine when no additional context
 save is required beyond the integer register set and `pc`.
 
 The floating-point unit state is always initialized, saved, and restored
-using standard instructions (F, D, and/or Q), and privileged code must
+using standard instructions (ext:f[], ext:d[], and/or ext:q[]), and privileged code must
 be aware of FLEN to determine the appropriate space to reserve for each
 `f` register.
 
-Machine and Supervisor modes share a single copy of the FS, VS, and XS
-bits. Supervisor-level software normally uses the FS, VS, and XS bits
+Machine and Supervisor modes share a single copy of the csr::[fs], csr::[vs], and csr::[xs]
+bits. Supervisor-level software normally uses the csr::[fs], csr::[vs], and csr::[xs] bits
 directly to record the status with respect to the supervisor-level saved
 context. Machine-level software must be more conservative in saving and
 restoring the extension state in their corresponding version of the
@@ -1160,35 +1145,37 @@ their context to be saved and restored to service asynchronous
 interrupts, unless the interrupt results in a user-level context swap.
 ====
 
-===== Previous Expected Landing Pad (ELP) State in `mstatus` Register
+===== Previous Expected Landing Pad (ELP) State in csr:mstatus[] Register
 
-[#norm:mstatus_spelp_mpelp_op]#The Zicfilp extension adds the `SPELP` and `MPELP` fields that hold the previous
-`ELP`, and are updated as specified in <<ZICFILP_FORWARD_TRAPS>>.#
-[#norm:mstatus_spelp_mpelp_enc_lead-in]#The *__x__*`PELP` fields are encoded as follows:#
+[#norm:mstatus_spelp_mpelp_op]#The ext:zicfilp[] extension adds the csr::[spelp] and csr::[mpelp] fields that hold the previous
+csr::[elp], and are updated as specified in <<ZICFILP_FORWARD_TRAPS>>.#
+[#norm:mstatus_spelp_mpelp_enc_lead_in]#The __x__`PELP` fields are encoded as follows:#
 
 [[norm:mstatus_spelp_mpelp_enc_list]]
 * 0 - `NO_LP_EXPECTED` - no landing pad instruction expected.
 * 1 - `LP_EXPECTED` - a landing pad instruction is expected.
 
-==== Machine Trap-Vector Base-Address (`mtvec`) Register
+If supervisor mode is not implemented, csr::[spelp] is read-only 0.
 
-[#norm:mtvec_sz_warl_acc]#The `mtvec` register is an MXLEN-bit *WARL* read/write register that holds
-trap vector configuration, consisting of a vector base address (BASE)
-and a vector mode (MODE).#
+==== Machine Trap-Vector Base-Address (csr:mtvec[]) Register
+
+[#norm:mtvec_sz_warl_acc]#The csr:mtvec[] register is an MXLEN-bit *WARL* read/write register that holds
+trap vector configuration, consisting of a vector base address (csr::[base])
+and a vector mode (csr::[mode]).#
 
 [[norm:mtvec_enc]]
-.Encoding of mtvec MODE field.
+.Encoding of csr:mtvec[mode] field
 include::images/bytefield/mtvec.edn[]
 
-[#norm:mtvec_mandatory]#The `mtvec` register must always be implemented#, but
+[#norm:mtvec_mandatory]#The csr:mtvec[] register must always be implemented#, but
 [#norm:mtvec_rdonly]#can contain a read-only value.#
-If `mtvec` is writable, the set of values the register
+If csr:mtvec[] is writable, the set of values the register
 may hold can vary by implementation.
-[#norm:mtvec_base_align_4B]#The value in the BASE field must
+[#norm:mtvec_base_align_4b]#The value in the csr::[base] field must
 always be aligned on a 4-byte boundary#, and
-[#norm:mtvec_base_align_func_mode]#the MODE setting may impose
-additional alignment constraints on the value in the BASE field.#
-Note that the CSR contains only bits XLEN-1 through 2 of the address BASE.
+[#norm:mtvec_base_align_func_mode]#the csr::[mode] setting may impose
+additional alignment constraints on the value in the csr::[base] field.#
+Note that the CSR contains only bits XLEN-1 through 2 of the address csr::[base].
 When used as an address, the lower two bits are filled with zeroes to obtain
 an XLEN-bit address that is always aligned on a 4-byte boundary.
 
@@ -1201,27 +1188,27 @@ hand, we wish to allow flexibility for larger systems.
 ====
 
 [[norm:mtvec_mode_enc]]
-.Encoding of mtvec MODE field.
+.Encoding of csr:mtvec[mode] field
 [%autowidth,float="center",align="center",cols=">,^,<",options="header"]
 |===
 |Value |Name |Description
-|0 |Direct |All traps set `pc` to BASE.
-|1 |Vectored |Asynchronous interrupts set `pc` to BASE+4{times}cause.
+|0 |Direct |All traps set `pc` to csr::[base].
+|1 |Vectored |Asynchronous interrupts set `pc` to csr::[base]+4{times}cause.
 |{ge}2 |-- |_Reserved_
 |===
 
-The encoding of the MODE field is shown in <<norm:mtvec_mode_enc>>.
-[#norm:mtvec_mode_direct_op]#When MODE=Direct, all traps into
-machine mode cause the `pc` to be set to the address in the BASE field.#
-[#norm:mtvec_mode_vectored_op]#When MODE=Vectored, all synchronous exceptions into machine mode cause
-the `pc` to be set to the address in the BASE field, whereas interrupts
-cause the `pc` to be set to the address in the BASE field plus four
+The encoding of the csr::[mode] field is shown in <<norm:mtvec_mode_enc>>.
+[#norm:mtvec_mode_direct_op]#When csr::[mode]=Direct, all traps into
+machine mode cause the `pc` to be set to the address in the csr::[base] field.#
+[#norm:mtvec_mode_vectored_op]#When csr::[mode]=Vectored, all synchronous exceptions into machine mode cause
+the `pc` to be set to the address in the csr::[base] field, whereas interrupts
+cause the `pc` to be set to the address in the csr::[base] field plus four
 times the interrupt cause number.#
-For example, a machine-mode timer interrupt (see <<norm:mcause_exccode_enc_img>>) causes the `pc` to be set to BASE+`0x1c`.
+For example, a machine-mode timer interrupt (see <<norm:mcause_exccode_enc_img>>) causes the `pc` to be set to csr::[base]+`0x1c`.
 
 An implementation may have different alignment constraints for different
-modes. In particular, MODE=Vectored may have stricter alignment
-constraints than MODE=Direct.
+modes. In particular, csr::[mode]=Vectored may have stricter alignment
+constraints than csr::[mode]=Direct.
 
 [NOTE]
 ====
@@ -1230,61 +1217,61 @@ implemented without a hardware adder circuit.
 
 ***
 
-[#norm:rst_and_nmi_addr]#Reset and NMI vector locations are given in a platform specification.#
+Reset and NMI vector locations are given in a platform specification.
 ====
 
-==== Machine Trap Delegation (`medeleg` and `mideleg`) Registers
+==== Machine Trap Delegation (csr:medeleg[] and csr:mideleg[]) Registers
 
-[#norm:trap_def_M_mode]#By default, all traps at any privilege level are handled in machine
+[#norm:trap_def_m_mode]#By default, all traps at any privilege level are handled in machine
 mode#, though a machine-mode handler can redirect traps back to the
-appropriate level with the MRET instruction (<<otherpriv>>). To increase performance,
-[#norm:medeleg_mideleg_op1]#implementations can provide individual read/write bits within `medeleg`
-and `mideleg` to indicate that certain exceptions and interrupts should
+appropriate level with the insn:mret[] instruction (<<otherpriv>>). To increase performance,
+[#norm:medeleg_mideleg_per_bit_rw]#implementations can provide individual read/write bits within
+csr:medeleg[] and csr:mideleg[] to indicate that certain exceptions and interrupts should
 be processed directly by a lower privilege level.#
-[#norm:medeleg_sz_acc]#The machine exception delegation register (`medeleg`) is a 64-bit read/write register.#
-[#norm:mideleg_sz_acc]#The machine interrupt delegation (`mideleg`) register is an MXLEN-bit
+[#norm:medeleg_sz_acc]#The machine exception delegation register (csr:medeleg[]) is a 64-bit read/write register.#
+[#norm:mideleg_sz_acc]#The machine interrupt delegation (csr:mideleg[]) register is an MXLEN-bit
 read/write register.#
 
-[#norm:medeleg_mideleg_mandatory_S_mode]#In harts with S-mode, the `medeleg` and `mideleg` registers must
-exist#, and [#norm:medeleg_mideleg_op2]#setting a bit in `medeleg` or `mideleg` will delegate the
+[#norm:medeleg_mideleg_mandatory_s_mode]#In harts with S-mode, the `medeleg` and `mideleg` registers must
+exist#, and [#norm:medeleg_mideleg_delegate_op]#setting a bit in csr:medeleg[] or csr:mideleg[] will delegate the
 corresponding trap, when occurring in S-mode or U-mode, to the S-mode
 trap handler.#
-[#norm:medeleg_mideleg_omit_wo_S_mode]#In harts without S-mode, the `medeleg` and `mideleg` registers should not exist.#
+[#norm:medeleg_mideleg_omit_wo_s_mode]#In harts without S-mode, the csr:medeleg[] and csr:mideleg[] registers should not exist.#
 
 [NOTE]
 ====
-In versions 1.9.1 and earlier , these registers existed but were
+In versions 1.9.1 and earlier, these registers existed but were
 hardwired to zero in M-mode only, or M/U without N harts. There is no
 reason to require they return zero in those cases, as the `misa`
 register indicates whether they exist.
 ====
 
-[#norm:trap_del_S-mode]#When a trap is delegated to S-mode#,
-[#norm:trap_del_S_mode_op]#the `scause` register is written
-with the trap cause; the `sepc` register is written with the virtual
-address of the instruction that took the trap; the `stval` register is
-written with an exception-specific datum; the SPP field of `mstatus` is
-written with the active privilege mode at the time of the trap; the SPIE
-field of `mstatus` is written with the value of the SIE field at the
-time of the trap; and the SIE field of `mstatus` is cleared.#
-[#norm:trap_del_S_mode_no_M_mode]#The `mcause`, `mepc`, and `mtval` registers and the MPP and MPIE fields of
-`mstatus` are not written.#
+[#norm:trap_del_s_mode_op]#When a trap is delegated to S-mode,
+the csr:scause[] register is written
+with the trap cause; the csr:sepc[] register is written with the virtual
+address of the instruction that took the trap; the csr:stval[] register is
+written with an exception-specific datum; the csr::[spp] field of csr:mstatus[] is
+written with the active privilege mode at the time of the trap; the
+csr::[spie] field of csr:mstatus[] is written with the value of the csr::[sie] field at the
+time of the trap; and the csr::[sie] field of csr:mstatus[] is cleared.#
+[#norm:trap_del_s_mode_no_m_mode]#The csr:mcause[], csr:mepc[], and csr:mtval[] registers and the csr::[mpp] and csr::[mpie] fields of
+csr:mstatus[] are not written.#
 
 [#norm:medeleg_mideleg_warl]#An implementation can choose to subset the delegatable traps, with the
 supported delegatable bits found by writing one to every bit location,
-then reading back the value in `medeleg` or `mideleg` to see which bit
+then reading back the value in csr:medeleg[] or csr:mideleg[] to see which bit
 positions hold a one.#
 
-[#norm:medeleg_no_rd1]#An implementation shall not have any bits of `medeleg` be read-only one#,
+[#norm:medeleg_no_rd1]#An implementation shall not have any bits of csr:medeleg[] be read-only one#,
 i.e., any synchronous trap that can be delegated must support not being delegated.
 Similarly,
 [#norm:mideleg_no_rd1]#an implementation shall not fix as read-only one
-any bits of `mideleg` corresponding to machine-level interrupts#
+any bits of csr:mideleg[] corresponding to machine-level interrupts#
 (but [#norm:mideleg_rd1_lower_level]#may do so for lower-level interrupts#).
 
 [NOTE]
 ====
-Version 1.11 and earlier prohibited having any bits of `mideleg` be
+Version 1.11 and earlier prohibited having any bits of csr:mideleg[] be
 read-only one. Platform standards may always add such restrictions.
 ====
 
@@ -1299,46 +1286,46 @@ trap is taken in S-mode.#
 
 [#norm:trap_del_intr_priv_lvl]#Delegated interrupts result in the interrupt being masked at the
 delegator privilege level. For example, if the supervisor timer
-interrupt (STI) is delegated to S-mode by setting `mideleg`[5], STIs
-will not be taken when executing in M-mode. By contrast, if `mideleg`[5]
+interrupt (STI) is delegated to S-mode by setting csr:mideleg[][5], STIs
+will not be taken when executing in M-mode. By contrast, if csr:mideleg[][5]
 is clear, STIs can be taken in any mode and regardless of current mode
 will transfer control to M-mode.#
 
 [[norm:medeleg_enc_img]]
-.Machine Exception Delegation (`medeleg`) register.
+.Machine Exception Delegation (csr:medeleg[]) register
 include::images/bytefield/medeleg.edn[]
 
-[#norm:medeleg_enc_txt]#`medeleg` has a bit position allocated for every synchronous exception
+[#norm:medeleg_enc_txt]#csr:medeleg[] has a bit position allocated for every synchronous exception
 shown in <<norm:mcause_exccode_enc_img>>, with the index of the
-bit position equal to the value returned in the `mcause` register#
+bit position equal to the value returned in the csr:mcause[] register#
 (i.e., setting bit 8 allows user-mode environment calls to be delegated to a
 lower-privilege trap handler).
 
-[#norm:medelegh_sz_acc_enc_xlen32]#When XLEN=32, `medelegh` is a 32-bit read/write register
-that aliases bits 63:32 of `medeleg`.#
-[#norm:medelegh_omit_xlen64]#The `medelegh` register does not exist when XLEN=64.#
+[#norm:medelegh_sz_acc_enc_xlen32]#When XLEN=32, csr:medelegh[] is a 32-bit read/write register
+that aliases bits 63:32 of csr:medeleg[].#
+[#norm:medelegh_omit_xlen64]#The csr:medelegh[] register does not exist when XLEN=64.#
 
 [[norm:mideleg_enc_img]]
-.Machine Interrupt Delegation (`mideleg`) Register.
+.Machine Interrupt Delegation (csr:mideleg[]) Register.
 include::images/bytefield/mideleg.edn[]
 
-[#norm:mideleg_enc_txt]#`mideleg` holds trap delegation bits for individual interrupts, with the
-layout of bits matching those in the `mip` register# (i.e., STIP
+[#norm:mideleg_enc_txt]#csr:mideleg[] holds trap delegation bits for individual interrupts, with the
+layout of bits matching those in the csr:mip[] register# (i.e., STIP
 interrupt delegation control is located in bit 5).
 
 [#norm:medeleg_when_rd0]#For exceptions that cannot occur in less privileged modes, the
-corresponding `medeleg` bits should be read-only zero. In particular,
-`medeleg`[11] is read-only zero.#
+corresponding csr:medeleg[] bits should be read-only zero. In particular,
+csr:medeleg[][11] is read-only zero.#
 
-[#norm:medeleg_16_no_rd0]#The `medeleg`[16] is read-only zero as double trap is not delegatable.#
+[#norm:medeleg_16_rdonly0]#The csr:medeleg[][16] is read-only zero as double trap is not delegatable.#
 
-==== Machine Interrupt (`mip` and `mie`) Registers
+==== Machine Interrupt (csr:mip[] and csr:mie[]) Registers
 
-[#norm:mip_sz_acc]#The `mip` register is an MXLEN-bit read/write register containing
-information on pending interrupts#, while [#norm:mie_sz_acc]#`mie` is the corresponding
+[#norm:mip_sz_acc]#The csr:mip[] register is an MXLEN-bit read/write register containing
+information on pending interrupts#, while [#norm:mie_sz_acc]#csr:mie[] is the corresponding
 MXLEN-bit read/write register containing interrupt enable bits.#
-[#norm:mip_mie_enc_txt]#Interrupt cause number _i_ (as reported in CSR `mcause`,
-<<mcause>>) corresponds with bit _i_ in both `mip` and `mie`.
+[#norm:mip_mie_enc_txt]#Interrupt cause number _i_ (as reported in CSR csr:mcause[],
+<<mcause>>) corresponds with bit _i_ in both csr:mip[] and csr:mie[].
 Bits 15:0 are allocated to standard interrupt causes only, while
 bits 16 and above are designated for platform use.#
 
@@ -1346,52 +1333,52 @@ NOTE: Interrupts designated for platform use may be designated for custom use
 at the platform's discretion.
 
 [[norm:mip_enc_img]]
-.Machine Interrupt-Pending (`mip`) register.
+.Machine Interrupt-Pending (csr:mip[]) register
 include::images/bytefield/mideleg.edn[]
 
 [[norm:mie_enc_img]]
-.Machine Interrupt-Enable (`mie`) register
+.Machine Interrupt-Enable (csr:mie[]) register
 include::images/bytefield/mideleg.edn[]
 
 [#norm:intr_mip_mie_op]#An interrupt _i_ will trap to M-mode (causing the privilege mode to
 change to M-mode) if all of the following are true: (a) either the
-current privilege mode is M and the MIE bit in the `mstatus` register is
+current privilege mode is M and the csr::[mie] bit in the csr:mstatus[] register is
 set, or the current privilege mode has less privilege than M-mode;
-(b) bit _i_ is set in both `mip` and `mie`; and (c) if register
-`mideleg` exists, bit _i_ is not set in `mideleg`.#
+(b) bit _i_ is set in both csr:mip[] and csr:mie[]; and (c) if register
+csr:mideleg[] exists, bit _i_ is not set in csr:mideleg[].#
 
 [#norm:intr_mip_mie_bounded_time]#These conditions for an interrupt trap to occur must be evaluated in a
 bounded amount of time from when an interrupt becomes, or ceases to be,
-pending in `mip`,# and must also [#norm:intr_mip_mie_xret_csrwr]#be evaluated immediately following the
+pending in csr:mip[],# and must also [#norm:intr_mip_mie_xret_csrwr]#be evaluated immediately following the
 execution of an __x__RET instruction or an explicit write to a CSR on
-which these interrupt trap conditions expressly depend (including `mip`,
-`mie`, `mstatus`, and `mideleg`).#
+which these interrupt trap conditions expressly depend (including csr:mip[],
+csr:mie[], csr:mstatus[], and csr:mideleg[]).#
 
-[[norm:intr_M_mode_highest_pri]]
+[[norm:intr_m_mode_highest_pri]]
 Interrupts to M-mode take priority over any interrupts to lower privilege modes.
 
-[#norm:mip_bits_wr_or_rdonly]#The `mip` register must always be implemented,
+[#norm:mip_mandatory]#The csr:mip[] register must always be implemented,
 but can contain read-only zeros in any position, indicating that interrupt
-can never become pending.
-Each individual bit in register `mip` may be writable or may be read-only.#
-[#norm:mip_bits_wr_op]#When bit _i_ in `mip` is writable, a pending interrupt _i_
+can never become pending.#
+[#norm:mip_bits_wr_or_rdonly]#Each individual bit in register csr:mip[] may be writable or may be read-only.#
+[#norm:mip_bits_wr_op]#When bit _i_ in csr:mip[] is writable, a pending interrupt _i_
 can be cleared by writing 0 to this bit.#
-[#norm:mip_bits_rdonly_op]#If interrupt _i_ can become pending but bit _i_ in `mip` is read-only, the implementation must
+[#norm:mip_bits_rdonly_op]#If interrupt _i_ can become pending but bit _i_ in csr:mip[] is read-only, the implementation must
 provide some other mechanism for clearing the pending interrupt.#
 
-[#norm:mie_bits_wr]#The `mie` register must always be implemented.
-A bit in `mie` must be writable if the corresponding interrupt can ever become pending.#
-[#norm:mie_bits_rdonly0]#Bits of `mie` that are not writable must be read-only zero.#
+[#norm:mie_mandatory]#The csr:mie[] register must always be implemented.#
+[#norm:mie_bits_wr]#A bit in csr:mie[] must be writable if the corresponding interrupt can ever become pending.#
+[#norm:mie_bits_rdonly0]#Bits of csr:mie[] that are not writable must be read-only zero.#
 
-[#norm:mip_mie_std_enc_txt]#The standard portions (bits 15:0) of the `mip` and `mie` registers are
+[#norm:mip_mie_std_enc_txt]#The standard portions (bits 15:0) of the csr:mip[] and csr:mie[] registers are
 formatted as shown in <<norm:mip_std_enc_img>> and <<norm:mie_std_enc_img>> respectively.#
 
 [[norm:mip_std_enc_img]]
-.Standard portion (bits 15:0) of `mip`.
+.Standard portion (bits 15:0) of csr:mip[]
 include::images/bytefield/mipreg-standard.edn[]
 
 [[norm:mie_std_enc_img]]
-.Standard portion (bits 15:0) of `mie`.
+.Standard portion (bits 15:0) of csr:mie[]
 include::images/bytefield/miereg-standard.edn[]
 
 [NOTE]
@@ -1404,89 +1391,94 @@ are then multiplexed into the machine-level interrupt sources.
 
 '''
 
-The non-maskable interrupt is not made visible via the `mip` register as
+The non-maskable interrupt is not made visible via the csr:mip[] register as
 its presence is implicitly known when executing the NMI trap handler.
 ====
 
-[#norm:mip_meip_mie_meie_op]#Bits `mip`.MEIP and `mie`.MEIE are the interrupt-pending and
+[#norm:mip_meip_mie_meie_op]#Bits csr:mip[meip] and csr:mie[meie] are the interrupt-pending and
 interrupt-enable bits for machine-level external interrupts.#
-[#norm:mip_meip_rdonly]#MEIP is read-only in `mip`, and is set and cleared by a platform-specific
+[#norm:mip_meip_rdonly]#csr::[meip] is read-only in csr:mip[], and is set and cleared by a platform-specific
 interrupt controller.#
 
-[#norm:mip_mtip_mie_mtie_op]#Bits `mip`.MTIP and `mie`.MTIE are the interrupt-pending and
+[#norm:mip_mtip_mie_mtie_op]#Bits csr:mip[mtip] and csr:mie[mtie] are the interrupt-pending and
 interrupt-enable bits for machine timer interrupts.#
-[#norm:mip_mtip_rdonly]#MTIP is read-only in the `mip` register, and is cleared by writing to
+[#norm:mip_mtip_rdonly]#csr::[mtip] is read-only in the csr:mip[] register, and is cleared by writing to
 the memory-mapped machine-mode timer compare register.#
 
-[#norm:mip_msip_mie_msie_op]#Bits `mip`.MSIP and `mie`.MSIE are the interrupt-pending and
+[#norm:mip_msip_mie_msie_op]#Bits csr:mip[msip] and csr:mie[msie] are the interrupt-pending and
 interrupt-enable bits for machine-level software interrupts.#
-[#norm:mip_msip_rdonly]#MSIP is read-only in `mip`, and is written by accesses to memory-mapped control
+[#norm:mip_msip_rdonly]#csr::[msip] is read-only in csr:mip[], and is written by accesses to memory-mapped control
 registers, which are used to provide machine-level interprocessor interrupts.#
 
-[#norm:msip_sz_acc]#A hart's memory-mapped `msip` register is a 32-bit read/write register#,
-where [#norm:msip_enc]#bits 31--1 read as zero and bit 0 contains the MSIP bit.#
-[#norm:msip_update_max_time]#When the memory-mapped `msip` register changes, it is guaranteed to be
-reflected in `mip`.MSIP eventually, but not necessarily immediately.#
+[#norm:msip_sz_acc]#A hart's memory-mapped csr:msip[] register is a 32-bit read/write register#,
+where [#norm:msip_enc]#bits 31{endash}1 read as zero and bit 0 contains the csr::[msip] bit.#
+[#norm:msip_update_max_time]#When the memory-mapped csr:msip[] register changes, it is guaranteed to be
+reflected in csr:mip[msip] eventually, but not necessarily immediately.#
 [#norm:mip_msip_mie_msie_maybe_rdonly0]#If a system has only one hart, or
 if a platform standard supports the delivery of machine-level
 interprocessor interrupts through external interrupts (MEI) instead,
-then `mip`.MSIP and `mie`.MSIE may both be read-only zeros.#
+then csr:mip[msip] and csr:mie[msie] may both be read-only zeros.#
 
-[#norm:mip_sxip_mie_sxie_rdonly0]#If supervisor mode is not implemented, bits SEIP, STIP, and SSIP of
-`mip` and SEIE, STIE, and SSIE of `mie` are read-only zeros.#
+[#norm:std_mach_intr_impl]#Each standard machine interrupt type (MEI, MTI, MSI) might not be implemented,
+in which case the corresponding interrupt-pending and interrupt-enable
+bits are read-only zeros.#
+All bits in `mip` and `mie` are *WARL* fields.
 
-[#norm:mip_seip_mie_seie_op]#If supervisor mode is implemented, bits `mip`.SEIP and `mie`.SEIE are
+[#norm:mip_sxip_mie_sxie_rdonly0]#If supervisor mode is not implemented, bits csr::[seip], csr::[stip], and csr::[ssip] of
+csr:mip[] and csr::[seie], csr::[stie], and csr::[ssie] of csr:mie[] are read-only zeros.#
+
+[#norm:mip_seip_mie_seie_op]#If supervisor mode is implemented, bits csr:mip[seip] and csr:mie[seie] are
 the interrupt-pending and interrupt-enable bits for supervisor-level external interrupts.#
-[#norm:mip_seip_acc]#SEIP is writable in `mip`#, and may be written by
+[#norm:mip_seip_acc]#csr::[seip] is writable in csr:mip[]#, and may be written by
 M-mode software to indicate to S-mode that an external interrupt is
 pending. Additionally, the platform-level interrupt controller may
 generate supervisor-level external interrupts.
 [#norm:intr_sei_op]#Supervisor-level external interrupts are made pending based on the logical-OR of the
-software-writable SEIP bit and the signal from the external interrupt controller.#
-[#norm:mip_seip_rdcsr]#When `mip` is read with a CSR instruction, the value of the
-SEIP bit returned in the `rd` destination register is the logical-OR of
+software-writable csr::[seip] bit and the signal from the external interrupt controller.#
+[#norm:mip_seip_rdcsr]#When csr:mip[] is read with a CSR instruction, the value of the
+csr::[seip] bit returned in the _rd_ destination register is the logical-OR of
 the software-writable bit and the interrupt signal from the interrupt
 controller#, but [#norm:mip_seip_wrcsr]#the signal from the interrupt controller is not used to
-calculate the value written to SEIP. Only the software-writable SEIP bit
-participates in the read-modify-write sequence of a CSRRS or CSRRC instruction.#
+calculate the value written to csr::[seip]. Only the software-writable csr::[seip] bit
+participates in the read-modify-write sequence of a insn:csrrs[] or insn:csrrc[] instruction.#
 
 [NOTE]
 ====
-For example, if we name the software-writable SEIP bit `B` and the
+For example, if we name the software-writable csr::[seip] bit `B` and the
 signal from the external interrupt controller `E`, then if
-`csrrs t0, mip, t1` is executed, `t0[9]` is written with `B || E`, then
-`B` is written with `B || t1[9]`. If `csrrw t0, mip, t1` is executed,
-then `t0[9]` is written with `B || E`, and `B` is simply written with
-`t1[9]`. In neither case does `B` depend upon `E`.
+insn:csrrs[t0,mip,t1] is executed, `t0`[9] is written with `B` || `E`, then
+`B` is written with `B` || `t1`[9]. If insn:csrrw[t0,mip,t1] is executed,
+then `t0`[9] is written with `B` || `E`, and `B` is simply written with
+`t1`[9]. In neither case does `B` depend upon `E`.
 
-The SEIP field behavior is designed to allow a higher privilege layer to
+The csr::[seip] field behavior is designed to allow a higher privilege layer to
 mimic external interrupts cleanly, without losing any real external
 interrupts. The behavior of the CSR instructions is slightly modified
 from regular CSR accesses as a result.
 ====
 
-[#norm:mip_stip_mie_stie_op]#If supervisor mode is implemented, its `mip`.STIP and `mie`.STIE are
+[#norm:mip_stip_mie_stie_op]#If supervisor mode is implemented, its csr:mip[stip] and csr:mie[stie] are
 the interrupt-pending and interrupt-enable bits for supervisor-level timer interrupts.#
-[#norm:mip_stip_no_stimecmp_acc]#If the stimecmp register is not implemented, STIP is writable in
-mip#, and [#norm:mip_stip_no_stimecmp_op2]#may be written by M-mode software to deliver timer interrupts to
-S-mode.# [#norm:mip_stip_stimecmp_acc]#If the `stimecmp` (supervisor-mode timer compare) register is
-implemented, STIP is read-only in mip# and [#norm:mip_stip_stimecmp_op2]#reflects the supervisor-level timer
-interrupt signal resulting from stimecmp.# [#norm:mip_stip_stimecmp_clr]#This timer interrupt signal is
-cleared by writing `stimecmp` with a value greater than the current time value.#
+[#norm:mip_stip_no_stimecmp_acc]#If the csr:stimecmp[] register is not implemented, csr::[stip] is writable in
+csr:mip[]#, and [#norm:mip_stip_no_stimecmp_mmode_write]#may be written by M-mode software to deliver timer interrupts to
+S-mode.# [#norm:mip_stip_stimecmp_acc]#If the csr:stimecmp[] (supervisor-mode timer compare) register is
+implemented, csr::[stip] is read-only in csr:mip[]# and [#norm:mip_stip_reflects_stimecmp]#reflects the supervisor-level timer
+interrupt signal resulting from csr:stimecmp[].# [#norm:mip_stip_stimecmp_clr]#This timer interrupt signal is
+cleared by writing csr:stimecmp[] with a value greater than the current time value.#
 
-[#norm:mip_ssip_mie_ssie_op]#If supervisor mode is implemented, bits `mip`.SSIP and `mie`.SSIE are
+[#norm:mip_ssip_mie_ssie_op]#If supervisor mode is implemented, bits csr:mip[ssip] and csr:mie[ssie] are
 the interrupt-pending and interrupt-enable bits for supervisor-level software interrupts.#
-[#norm:mip_ssip_acc]#SSIP is writable in `mip`# and [#norm:mip_ssip_intr_ctrl]#may also be set to 1
+[#norm:mip_ssip_acc]#csr::[ssip] is writable in csr:mip[]# and [#norm:mip_ssip_intr_ctrl]#may also be set to 1
 by a platform-specific interrupt controller.#
 
-[#norm:mip_lcofip_mie_lcofie_op]#If the Sscofpmf extension is implemented, bits `mip`.LCOFIP and `mie`.LCOFIE
-are the interrupt-pending and interrupt-enable bits for local-counter-overflow interrupts.#
-[#norm:mip_lcofip_acc]#LCOFIP is read-write in `mip`# and [#norm:mip_lcofip_op2]#reflects the occurrence of a local
-counter-overflow overflow interrupt request resulting from any of the `mhpmevent__n__`.OF bits being set.#
-[#norm:mip_lcofip_mie_lcofie_rdonly0]#If the Sscofpmf extension is not implemented, `mip`.LCOFIP and `mie`.LCOFIE are
+[#norm:mip_lcofip_mie_lcofie_op]#If the ext:sscofpmf[] extension is implemented, bits csr:mip[lcofip] and
+csr:mie[lcofie] are the interrupt-pending and interrupt-enable bits for local-counter-overflow interrupts.#
+[#norm:mip_lcofip_acc]#csr::[lcofip] is read-write in csr:mip[]# and [#norm:mip_lcofip_reflects_overflow]#reflects the occurrence of a local
+counter-overflow overflow interrupt request resulting from any of the `mhpmevent__n__.OF` bits being set.#
+[#norm:mip_lcofip_mie_lcofie_rdonly0]#If the ext:sscofpmf[] extension is not implemented, csr:mip[lcofip] and csr:mie[lcofie] are
 read-only zeros.#
 
-[#norm:intr_M_mode_pri]#Multiple simultaneous interrupts destined for M-mode are handled in the
+[#norm:intr_m_mode_pri]#Multiple simultaneous interrupts destined for M-mode are handled in the
 following decreasing priority order: MEI, MSI, MTI, SEI, SSI, STI, LCOFI.#
 
 [NOTE]
@@ -1517,68 +1509,68 @@ often written by software, and this position allows the use of a single
 CSR instruction with a five-bit immediate.
 ====
 
-Restricted views of the `mip` and `mie` registers appear as the `sip`
-and `sie` registers for supervisor level. If an interrupt is delegated
-to S-mode by setting a bit in the `mideleg` register, it becomes visible
-in the `sip` register and is maskable using the `sie` register.
-Otherwise, the corresponding bits in `sip` and `sie` are read-only zero.
+Restricted views of the csr:mip[] and csr:mie[] registers appear as the csr:sip[]
+and csr:sie[] registers for supervisor level. If an interrupt is delegated
+to S-mode by setting a bit in the csr:mideleg[] register, it becomes visible
+in the csr:sip[] register and is maskable using the csr:sie[] register.
+Otherwise, the corresponding bits in csr:sip[] and csr:sie[] are read-only zero.
 
 ==== Hardware Performance Monitor
 
-[#norm:m_mode_perf_monitoring]#M-mode includes a basic hardware performance-monitoring facility.#
-[#norm:mcycle_op]#The `mcycle` CSR counts the number of clock cycles executed by the processor
+M-mode includes a basic hardware performance-monitoring facility.
+[#norm:mcycle_op]#The csr:mcycle[] CSR counts the number of clock cycles executed by the processor
 core on which the hart is running.#
-[#norm:minstret_op]#The `minstret` CSR counts the number of instructions the hart has retired.#
-[#norm:mcycle_minstret_sz]#The `mcycle` and `minstret` registers have 64-bit precision on all RV32 and RV64 harts.#
+[#norm:minstret_op]#The csr:minstret[] CSR counts the number of instructions the hart has retired.#
+[#norm:mcycle_minstret_sz]#The csr:mcycle[] and csr:minstret[] registers have 64-bit precision on all RV32 and RV64 harts.#
 
 [#norm:mcycle_minstret_rst]#The counter registers have an arbitrary value after the hart is reset,
 and can be written with a given value.#
 [#norm:mcycle_minstret_wr]#Any CSR write takes effect after the writing instruction has otherwise completed.#
-[#norm:mcycle_shared]#The `mcycle` CSR may be
-shared between harts on the same core, in which case writes to `mcycle`
-will be visible to those harts.# The platform should provide a mechanism
-to indicate which harts share an `mcycle` CSR.
+[#norm:mcycle_shared]#The csr:mcycle[] CSR may be
+shared between harts on the same core, in which case writes to
+csr:mcycle[] will be visible to those harts.# The platform should provide a mechanism
+to indicate which harts share an csr:mcycle[] CSR.
 
 [#norm:mhpmcounter_num]#The hardware performance monitor includes 29 additional 64-bit event
-counters, `mhpmcounter3`-`mhpmcounter31`.#
+counters, csr:mhpmcounter3[]{endash}csr:mhpmcounter31[].#
 [#norm:mhpmevent_sz_warl_op]#The event selector CSRs,
-`mhpmevent3`-`mhpmevent31`, are 64-bit *WARL* registers that control which
+csr:mhpmevent3[]{endash}csr:mhpmevent31[], are 64-bit *WARL* registers that control which
 event causes the corresponding counter to increment.#
 [#norm:mhpmevent_enc]#The meaning of these events is defined by the platform,
 but event 0 is defined to mean "`no event.`"#
-[#norm:mhpmcounter_mandatory]#All counters should be implemented#, but
+[#norm:mhpmcounter_mandatory]#All counters must be implemented#, but
 [#norm:mhpmcounter_mhpmevent_rdonly0]#a legal implementation is to make both the counter and its corresponding event selector be read-only 0.#
 
-.Hardware performance monitor counters.
+.Hardware performance monitor counters
 include::images/bytefield/hpmevents.edn[]
 
-[#norm:mhpmcounter_warl]#The `mhpmcounters` are *WARL* registers# that
+[#norm:mhpmcounter_warl]#The ``mhpmcounter``s are *WARL* registers# that
 [#norm:mhpmcounter_sz]#support up to 64 bits of precision on RV32 and RV64.#
 
-When XLEN=32, reads of the `mcycle`, `minstret`, `mhpmcounter__n__`, and `mhpmevent__n__`
-CSRs return bitj 31-0 of the corresponding register, and writes change only bits 31-0;
-[#norm:mcycleh_minstreth_mhpmh_op]#reads of the `mcycleh`, `minstreth`, `mhpmcounter__n__h`, and `mhpmevent__n__h`
+When XLEN=32, reads of the csr:mcycle[], csr:minstret[], `mhpmcounter__n__`, and `mhpmevent__n__`
+CSRs return bits 31-0 of the corresponding register, and writes change only bits 31-0;
+[#norm:mcycleh_minstreth_mhpmh_op]#reads of the csr:mcycleh[], csr:minstreth[], `mhpmcounter__n__h`, and `mhpmevent__n__h`
 CSRs return bits 63-32 of the corresponding register, and writes change only bits 63-32.#
-[#norm:mhpmeventh_presence]#The `mhpmevent__n__h` CSRs are provided only if the Sscofpmf extension is implemented.#
+[#norm:mhpmeventh_presence]#The `mhpmevent__n__h` CSRs are provided only if the ext:sscofpmf[] extension is implemented.#
 
 [[mcounteren]]
-==== Machine Counter-Enable (`mcounteren`) Register
+==== Machine Counter-Enable (csr:mcounteren[]) Register
 
-[#norm:mcounteren_sz]#The counter-enable `mcounteren` register is a 32-bit register# that
+[#norm:mcounteren_sz]#The counter-enable csr:mcounteren[] register is a 32-bit register# that
 [#norm:mcounteren_op]#controls the availability of the hardware performance-monitoring
 counters to the next-lower privileged mode.#
 
 [[norm:mcounteren_enc_img]]
-.Counter-enable (`mcounteren`) register.
+.Counter-enable (csr:mcounteren[]) register
 include::images/bytefield/counteren.edn[]
 
 [#norm:mcounteren_inc_inaccessible]#The settings in this register only control accessibility. The act of
 reading or writing this register does not affect the underlying
 counters, which continue to increment even when not accessible.#
 
-[#norm:mcounteren_clr_ill_inst_exc]#When the CY, TM, IR, or HPM__n__ bit in the `mcounteren` register is
-clear, attempts to read the `cycle`, `time`, `instret`, or
-`hpmcountern` register while executing in S-mode or U-mode will cause an
+[#norm:mcounteren_clr_ill_inst_exc]#When the csr::[cy], csr::[tm], csr::[ir], or HPM__n__ bit in the csr:mcounteren[] register is
+clear, attempts to read the csr:cycle[], csr:time[], csr:instret[], or
+`hpmcounter__n__` register while executing in S-mode or U-mode will cause an
 illegal-instruction exception.#
 [#norm:mcounteren_set_nxt_priv]#When one of these bits is set, access to
 the corresponding register is permitted in the next implemented
@@ -1594,69 +1586,69 @@ counters but are not concerned with obfuscating the underlying hardware
 counters, the counters can be directly exposed to lower privilege modes.
 ====
 
-In addition, [#norm:mcounteren_tm_clr]#when the TM bit in the `mcounteren` register is clear, attempts to
-access the `stimecmp` or `vstimecmp` register while executing in a mode less
+In addition, [#norm:mcounteren_tm_clr]#when the csr::[tm] bit in the csr:mcounteren[] register is clear, attempts to
+access the csr:stimecmp[] or csr:vstimecmp[] register while executing in a mode less
 privileged than M will cause an illegal-instruction exception.#
-[#norm:mcounteren_tm_set]#When this bit is set, access to the `stimecmp` or `vstimecmp` register is permitted in S-mode
-if implemented, and access to the `vstimecmp` register (via `stimecmp`) is
-permitted in VS-mode if implemented and not otherwise prevented by the TM bit in
-`hcounteren`.#
+[#norm:mcounteren_tm_set]#When this bit is set, access to the csr:stimecmp[] or csr:vstimecmp[] register is permitted in S-mode
+if implemented, and access to the csr:vstimecmp[] register (via csr:stimecmp[]) is
+permitted in VS-mode if implemented and not otherwise prevented by the csr::[tm] bit in
+csr:hcounteren[].#
 
-[#norm:cycle_instret_hpmcounter_op_rdonly]#The `cycle`, `instret`, and `hpmcountern` CSRs are read-only shadows of `mcycle`, `minstret`, and `mhpmcounter n`, respectively.#
-[#norm:time_op_rdonly]#The `time` CSR is a read-only shadow of the memory-mapped `mtime` register.#
-Analogously, [#norm:cycleh_instreth_hpmcounternh_op_rdonly]#when XLEN=32, the `cycleh`, `instreth` and `hpmcounternh` CSRs
-are read-only shadows of `mcycleh`, `minstreth` and `mhpmcounternh`, respectively.#
-[#norm:timeh_op_rdonly]#When XLEN=32, the `timeh` CSR is a read-only shadow of the
-upper 32 bits of the memory-mapped `mtime` register#, while `time`
-shadows only the lower 32 bits of `mtime`.
+[#norm:cycle_instret_hpmcounter_op_rdonly]#The csr:cycle[], csr:instret[], and `hpmcounter__n__` CSRs are read-only shadows of csr:mcycle[], csr:minstret[], and `mhpmcounter__n__`, respectively.#
+[#norm:time_op_rdonly]#The csr:time[] CSR is a read-only shadow of the memory-mapped csr:mtime[] register.#
+Analogously, [#norm:cycleh_instreth_hpmcounternh_op_rdonly]#when XLEN=32, the csr:cycleh[], csr:instreth[] and `hpmcounter__n__h` CSRs
+are read-only shadows of csr:mcycleh[], csr:minstreth[] and `mhpmcounter__n__h`, respectively.#
+[#norm:timeh_op_rdonly]#When XLEN=32, the csr:timeh[] CSR is a read-only shadow of the
+upper 32 bits of the memory-mapped csr:mtime[] register#, while csr:time[]
+shadows only the lower 32 bits of csr:mtime[].
 
 [NOTE]
 ====
-[#norm:time_csr_architectural_availability]#Implementations can convert reads of the `time` and `timeh` CSRs into
-loads to the memory-mapped `mtime` register, or emulate this
-functionality on behalf of less-privileged modes in M-mode software.#
+Implementations can convert reads of the csr:time[] and csr:timeh[] CSRs into
+loads to the memory-mapped csr:mtime[] register, or emulate this
+functionality on behalf of less-privileged modes in M-mode software.
 ====
 
-[#norm:mcounteren_flds_mandatory_warl]#In harts with U-mode, the `mcounteren` must be
+[#norm:mcounteren_flds_mandatory_warl]#In harts with U-mode, the csr:mcounteren[] must be
 implemented, but all fields are *WARL*# and
 [#norm:mcounteren_flds_rdonly0]#may be read-only zero, indicating reads to the
 corresponding counter will cause an illegal-instruction exception when
 executing in a less-privileged mode.#
-[#norm:mcounteren_presence]#In harts without U-mode, the `mcounteren` register should not exist.#
+[#norm:mcounteren_presence]#In harts without U-mode, the csr:mcounteren[] register should not exist.#
 
-==== Machine Counter-Inhibit (`mcountinhibit`) Register
+==== Machine Counter-Inhibit (csr:mcountinhibit[]) Register
 
 [[norm:mcountinhibit_enc_img]]
-.Counter-inhibit `mcountinhibit` register
+.Counter-inhibit csr:mcountinhibit[] register
 include::images/bytefield/counterinh.edn[]
 
-[#norm:mcountinhibit_sz_warl_op1]#The counter-inhibit register `mcountinhibit` is a 32-bit
+[#norm:mcountinhibit_sz_warl]#The counter-inhibit register csr:mcountinhibit[] is a 32-bit
 *WARL* register that controls which of the hardware performance-monitoring counters increment.#
 [#norm:mcountinhibit_only_inc]#The settings in this register only control whether the
 counters increment; their accessibility is not affected by the setting
 of this register.#
 
-[#norm:mcountinhibit_op2]#When the CY, IR, or HPM__n__ bit in the `mcountinhibit` register is clear,
-the `mcycle`, `minstret`, or `mhpmcountern` register increments as usual.
-When the CY, IR, or HPM__n__ bit is set, the corresponding counter does
+[#norm:mcountinhibit_clear_op]#When the csr::[cy], csr::[ir], or HPM__n__ bit in the csr:mcountinhibit[] register is clear,
+the csr:mcycle[], csr:minstret[], or `mhpmcounter__n__` register increments as usual.
+When the csr::[cy], csr::[ir], or HPM__n__ bit is set, the corresponding counter does
 not increment.#
 
-[#norm:mcountinhibit_cy_shared]#The `mcycle` CSR may be shared between harts on the same core,
-in which case the `mcountinhibit.CY` field is also shared between those harts,
-and so writes to `mcountinhibit.CY` will be visible to those harts.#
+[#norm:mcountinhibit_cy_shared]#The csr:mcycle[] CSR may be shared between harts on the same core,
+in which case the csr:mcountinhibit[cy] field is also shared between those harts,
+and so writes to csr:mcountinhibit[cy] will be visible to those harts.#
 
-[#norm:mcountinhibit_not_impl]#If the `mcountinhibit` register is not implemented, the implementation
+[#norm:mcountinhibit_not_impl]#If the csr:mcountinhibit[] register is not implemented, the implementation
 behaves as though the register were set to zero.#
 
 [NOTE]
 ====
-When the `mcycle` and `minstret` counters are not needed, it is desirable
+When the csr:mcycle[] and csr:minstret[] counters are not needed, it is desirable
 to conditionally inhibit them to reduce energy consumption. Providing a
 single CSR to inhibit all counters also allows the counters to be
 atomically sampled.
 
-Because the `mtime` counter can be shared between multiple cores, it
-cannot be inhibited with the `mcountinhibit` mechanism.
+Because the csr:mtime[] counter can be shared between multiple cores, it
+cannot be inhibited with the csr:mcountinhibit[] mechanism.
 ====
 
 ==== Machine Scratch (`mscratch`) Register
@@ -1699,9 +1691,9 @@ masked on reads so that it appears to be 0. This masking occurs also for
 the implicit read by the MRET instruction. Though masked, `mepc[1]`
 remains writable when IALIGN=32.#
 
-[#norm:mepc_warl]#`mepc` is a *WARL* register# that must be implemented and
+[#norm:mepc_warl]#`mepc` is a *WARL* register that must be implemented and
 must be able to hold all valid virtual
-addresses. It need not be capable of holding all possible invalid addresses.
+addresses. It need not be capable of holding all possible invalid addresses.#
 [#norm:mepc_inv_addr_conv]#Prior to writing `mepc`, implementations may convert an
 invalid address into some other invalid address that `mepc` is capable of holding.#
 
@@ -1726,7 +1718,7 @@ include::images/bytefield/mepcreg.edn[]
 ==== Machine Cause (`mcause`) Register
 
 [#norm:mcause_sz_acc]#The `mcause` register is an MXLEN-bit read-write register# formatted as
-shown in <<norm:mcause_enc_img>>. The `mcause` register must be implemented.
+shown in <<norm:mcause_enc_img>>. [#norm:mcause_mandatory]#The `mcause` register must be implemented.#
 [#norm:mcause_op]#When a trap is taken into
 M-mode, `mcause` is written with a code indicating the event that
 caused the trap. Otherwise, `mcause` is never written by the
@@ -1764,10 +1756,10 @@ policy on whether these need to be distinguished, and if so, whether a
 given opcode should be treated as illegal or privileged.
 ====
 
-[#norm:mcause_exccode_pri1]#If an instruction may raise multiple synchronous exceptions, the
+[#norm:mcause_exccode_priority_order]#If an instruction may raise multiple synchronous exceptions, the
 decreasing priority order of <<norm:exc_priority>> indicates which
 exception is taken and reported in `mcause`.#
-The priority of any custom synchronous exceptions is implementation-defined.
+[#norm:custom_exc_priority]#The priority of any custom synchronous exceptions is implementation-defined.#
 
 <<<
 
@@ -1939,7 +1931,7 @@ When a virtual address is translated into a physical address, the
 address translation algorithm determines what specific exception may be
 raised.
 
-[#norm:mcause_exccode_pri2]#Load/store/AMO address-misaligned exceptions may have either higher or
+[#norm:mcause_exccode_priority_misaligned]#Load/store/AMO address-misaligned exceptions may have either higher or
 lower priority than load/store/AMO page-fault and access-fault exceptions.#
 
 [NOTE]
@@ -2009,13 +2001,13 @@ that caused the exception.#
 hardware platform specifies that no exceptions set `mtval`
 to a nonzero value, then `mtval` is read-only zero.#
 
-[#norm:mtval_vaddr_wr1]#If `mtval` is written with a nonzero value when a breakpoint,
+[#norm:mtval_vaddr_wr_faulting_addr]#If `mtval` is written with a nonzero value when a breakpoint,
 address-misaligned, access-fault, page-fault, or hardware-error exception
 occurs on an instruction fetch, load, or store, then `mtval` will contain the
 faulting virtual address.#
 
-On a breakpoint exception raised by an EBREAK or C.EBREAK instruction, `mtval`
-is written with either zero or the virtual address of the instruction.
+[#norm:mtval_ebreak_op]#On a breakpoint exception raised by an EBREAK or C.EBREAK instruction, `mtval`
+is written with either zero or the virtual address of the instruction.#
 
 NOTE: For breakpoint exceptions raised by [C.]EBREAK, the virtual address of
 the instruction is already recorded in `mepc`.
@@ -2031,7 +2023,7 @@ particularly those with hardware page-table walkers.
 .Machine Trap Value (`mtval`) register.
 include::images/bytefield/mtvalreg.edn[]
 
-[#norm:mtval_vaddr_wr2]#If `mtval` is written with a nonzero value when a misaligned load or
+[#norm:mtval_vaddr_wr_misaligned_addr]#If `mtval` is written with a nonzero value when a misaligned load or
 store causes an access-fault, page-fault, or hardware-error exception, then `mtval` will
 contain the virtual address of the portion of the access that caused the fault.#
 
@@ -2041,7 +2033,7 @@ variable-length instructions, then `mtval` will contain the virtual
 address of the portion of the instruction that caused the fault#, while
 [#norm:mepc_varlen_wr]#`mepc` will point to the beginning of the instruction.#
 
-[#norm:mtval_instr_bits_lead-in]#The `mtval` register can optionally also be used to return the faulting
+[#norm:mtval_instr_bits_lead_in]#The `mtval` register can optionally also be used to return the faulting
 instruction bits on an illegal-instruction exception# (`mepc` points to
 the faulting instruction in memory). If `mtval` is written with a
 nonzero value when an illegal-instruction exception occurs, then `mtval`
@@ -2054,8 +2046,8 @@ will contain the shortest of:
 
 * the first MXLEN bits of the faulting instruction
 
-[#norm:mtval_ill_instr_exc_in_low_bits]#The value loaded into `mtval` on an illegal-instruction exception is
-right-justified and all unused upper bits are cleared to zero.#
+[#norm:mtval_ill_instr_exc_in_low_bits]#On an illegal-instruction exception, the instruction
+bits are zero-extended and loaded into csr:mtval[].#
 
 [NOTE]
 ====
@@ -2080,7 +2072,7 @@ two cases (or alternatively, the system configuration information can be
 interrogated to install the appropriate trap handling before runtime).
 ====
 
-[#norm:mtval_swchk_lead-in]#On a trap caused by a software-check exception, the `mtval` register holds
+[#norm:mtval_swchk_lead_in]#On a trap caused by a software-check exception, the `mtval` register holds
 the cause for the exception. The following encodings are defined:#
 
 [[norm:mtval_swchk_list]]
@@ -2112,7 +2104,7 @@ and their configuration.
 include::images/bytefield/mconfigptrreg.edn[]
 
 [#norm:mconfigptr_align]#The pointer alignment in bits must be no smaller than MXLEN: i.e., if MXLEN is
-8{times}__n__, then `mconfigptr`[log~2n~-1:0] must be zero.#
+8{times}__n__, then `mconfigptr`[log~2~n-1:0] must be zero.#
 
 [#norm:mconfigptr_mandatory]#The `mconfigptr` register must be implemented#, but
 [#norm:mconfigptr_val]#it may be zero to indicate the
@@ -2225,18 +2217,18 @@ A/D bits need be set, hence Svade is implemented when ADUE=0.
 
 [#norm:menvcfg_cde_op]#If the Smcdeleg extension is implemented, the CDE (Counter Delegation Enable) bit
 controls whether Zicntr and Zihpm counters can be delegated to S-mode. When CDE=1, the Smcdeleg extension is
-enabled, see <<smcdeleg>>. When CDE=0, the Smcdeleg and Ssccfg extensions appear to be not implemented.#
+enabled, see <<ext:smcdeleg>>. When CDE=0, the Smcdeleg and Ssccfg extensions appear to be not implemented.#
 [#norm:menvcfg_cde_rdonly0]#If Smcdeleg is not implemented, CDE is read-only zero.#
 
-[#norm:menvcfg_stce_op1]#The Sstc extension adds the `STCE` (STimecmp Enable) bit to `menvcfg` CSR.#
+[#norm:menvcfg_stce_exists]#The Sstc extension adds the `STCE` (STimecmp Enable) bit to `menvcfg` CSR.#
 [#norm:menvcfg_stce_rdonly0]#When the Sstc extension is not implemented, `STCE` is read-only zero.#
-[#norm:menvcfg_stce_op2]#The `STCE` bit enables `stimecmp` for S-mode when set to one.
-When this extension is implemented and `STCE` in `menvcfg` is zero, an attempt to access `stimecmp`
-in a mode other than M-mode raises an illegal-instruction exception, `STCE` in
-`henvcfg` is read-only zero, and `STIP` in `mip` and `sip` reverts to its
-defined behavior as if this extension is not implemented. Further, if the H
-extension is implemented, then `hip`.VSTIP also reverts its defined behavior as
-if this extension is not implemented.#
+[#norm:menvcfg_stce_enable_op]#The `STCE` bit enables `stimecmp` for S-mode when set to one.#
+[#norm:menvcfg_stce_zero_op]#When this extension is implemented and `STCE` in `menvcfg` is zero, an attempt
+to access `stimecmp` or `vstimecmp` in a mode other than M-mode raises an
+illegal-instruction exception, `STCE` in `henvcfg` is read-only zero, and `STIP`
+in `mip` and `sip` reverts to its defined behavior as if this extension is not
+implemented.# [#norm:menvcfg_stce_zero_vstip]#Further, if the H extension is implemented, then `hip`.VSTIP also
+reverts its defined behavior as if this extension is not implemented.#
 
 [#norm:menvcfg_cbze_op]#The Zicboz extension adds the `CBZE` (Cache Block Zero instruction enable) field
 to `menvcfg`. When the `CBZE` field is set to 1, it enables execution of the
@@ -2255,18 +2247,18 @@ instructions raise an illegal-instruction exception in modes less privileged tha
 [#norm:menvcfg_cbie_warl_op]#The Zicbom extension adds the `CBIE` (Cache Block Invalidate instruction Enable)
 WARL field to `menvcfg` to control execution of the cache block invalidate
 instruction (`CBO.INVAL`) in modes less privileged than M. When `CBIE` is set to
-`00b`, the instruction raises an illegal-instruction exception in modes less
+`0b00`, the instruction raises an illegal-instruction exception in modes less
 privileged than M.#
 [#norm:menvcfg_cbie_rdonly0]#When the Zicbom extension is not implemented, `CBIE` is read-only zero.#
-The encoding `10b` is reserved.
-[#norm:menvcfg_cbie_cbo-inval_op_lead-in]#When `CBIE` is set to `01b`
-or `11b`, and when enabled for execution in modes less privileged than M, it
+The encoding `0b10` is reserved.
+[#norm:menvcfg_cbie_cbo-inval_op_lead_in]#When `CBIE` is set to `0b01`
+or `0b11`, and when enabled for execution in modes less privileged than M, it
 behaves as follows:#
 
 [[norm:menvcfg_cbie_cbo-inval_op_list]]
-* `01b` -- The instruction is executed and performs a flush operation, even if
+* `0b01` -- The instruction is executed and performs a flush operation, even if
   configured by a mode less privileged than M to perform an invalidate operation.
-* `11b` -- The instruction is executed and performs an invalidate operation,
+* `0b11` -- The instruction is executed and performs an invalidate operation,
   unless configured by a mode less privileged than M to perform a flush
   operation.
 
@@ -2288,7 +2280,7 @@ The `PMM` field is read-only zero for RV32.#
 |11|Pointer masking is enabled with PMLEN = XLEN - 48 (PMLEN = 16 on RV64)
 |===
 
-[#norm:menvcfg_lpe_op_lead-in]#The Zicfilp extension adds the `LPE` field in `menvcfg`. When the `LPE` field is
+[#norm:menvcfg_lpe_op_lead_in]#The Zicfilp extension adds the `LPE` field in `menvcfg`. When the `LPE` field is
 set to 1 and S-mode is implemented, the Zicfilp extension is enabled in S-mode.
 If `LPE` field is set to 1 and S-mode is not implemented, the Zicfilp extension
 is enabled in U-mode. When the `LPE` field is 0, the Zicfilp extension is not
@@ -2299,14 +2291,14 @@ is 0 and S-mode is not implemented, then the same rules apply to U-mode.#
 * The hart does not update the `ELP` state; it remains as `NO_LP_EXPECTED`.
 * The `LPAD` instruction operates as a no-op.
 
-[#norm:menvcfg_sse_op_lead-in]#The Zicfiss extension adds the `SSE` field to `menvcfg`.
+[#norm:menvcfg_sse_op_lead_in]#The Zicfiss extension adds the `SSE` field to `menvcfg`.
 When the `SSE` field is set to 1 the Zicfiss extension is activated in S-mode. When `SSE` field is 0,
 the following rules apply to privilege modes that are less than M:#
 
 [[norm:menvcfg_sse_op_list]]
 * 32-bit Zicfiss instructions will revert to their behavior as defined by Zimop.
 * 16-bit Zicfiss instructions will revert to their behavior as defined by Zcmop.
-* The `pte.xwr=010b` encoding in VS/S-stage page tables becomes reserved.
+* The `pte.xwr=0b010` encoding in VS/S-stage page tables becomes reserved.
 * `SSAMOSWAP.W/D` raises an illegal-instruction exception.
 
 [#norm:menvcfg_sse_rdonly0]#When `menvcfg.SSE` is 0, the `henvcfg.SSE` and `senvcfg.SSE` fields are
@@ -2314,17 +2306,17 @@ read-only zero.#
 
 [#norm:menvcfg_dte_op]#The Ssdbltrp extension adds the double-trap-enable (`DTE`) field in `menvcfg`.
 When `menvcfg.DTE` is zero, the implementation behaves as though Ssdbltrp is not
-implemented. When Ssdbltrp is not implemented `sstatus.SDT`, `vsstatus.SDT`, and
+implemented.# [#norm:menvcfg_dte_sdt_rdonly0]#When Ssdbltrp is not implemented `sstatus.SDT`, `vsstatus.SDT`, and
 `henvcfg.DTE` bits are read-only zero.#
 
 [#norm:menvcfgh_sz_acc_op]#When XLEN=32, `menvcfgh` is a 32-bit read/write register
 that aliases bits 63:32 of `menvcfg`.
 The `menvcfgh` register does not exist when XLEN=64.#
 
-[#norm:menvcfg_menvcfgh_no_U_mode]#In harts with U-mode, `menvcfg` must be
-implemented, but all `WARL` fields may be read-only zero.
-For harts with S-mode and XLEN=32, `menvcfgh` must be similarly implemented.
-If U-mode is not supported, then registers `menvcfg` and `menvcfgh` do
+[#norm:menvcfg_mandatory_u_mode]#In harts with U-mode, `menvcfg` must be
+implemented, but all `WARL` fields may be read-only zero.#
+[#norm:menvcfgh_mandatory_s_mode_rv32]#For harts with S-mode and XLEN=32, `menvcfgh` must be similarly implemented.#
+[#norm:menvcfg_menvcfgh_no_u_mode]#If U-mode is not supported, then registers `menvcfg` and `menvcfgh` do
 not exist.#
 
 [[sec:mseccfg]]
@@ -2342,19 +2334,19 @@ include::images/wavedrom/mseccfg.edn[]
 The Zkr extension adds the `SSEED` and `USEED` fields to the `mseccfg` CSR to
 control access to the `seed` CSR from modes less privileged than M.
 
-[#norm:mseccfg_useed_U-mode_op]#When `USEED` is 0, access to the `seed` CSR in U-mode raises an
+[#norm:mseccfg_useed_u_mode_op]#When `USEED` is 0, access to the `seed` CSR in U-mode raises an
 illegal-instruction exception. When `USEED` is 1, read-write access to the
 `seed` CSR from U-mode is allowed; all other types of accesses raise an
 illegal-instruction exception.#
 [#norm:mseccfg_useed_rdonly0]#If Zkr or U-mode is not implemented, `USEED` is read-only zero.#
 
-[#norm:mseccfg_sseed_SorHS-mode_op]#When `SSEED` is 0, access to the `seed` CSR from S-/HS-mode raises an
+[#norm:mseccfg_sseed_sorhs_mode_op]#When `SSEED` is 0, access to the `seed` CSR from S-/HS-mode raises an
 illegal-instruction exception. When `SSEED` is 1, read-write access to the
 `seed` CSR from S-/HS-mode is allowed; all other types of accesses raise an
 illegal-instruction exception.#
 [#norm:mseccfg_sseed_rdonly0]#If Zkr or S-mode is not implemented, `SSEED` is read-only zero.#
 
-[#norm:mseccfg_sseed_VSorVU-mode_op]#When the H extension is also implemented,
+[#norm:mseccfg_sseed_vsorvu_mode_op]#When the H extension is also implemented,
 access to the `seed` CSR from an
 HS-qualified instruction leads to a virtual-instruction exception in VS and
 VU modes; all other types of accesses raise an illegal-instruction exception.#
@@ -2389,9 +2381,9 @@ The Smepmp extension adds the `RLB`, `MMWP`, and the `MML` fields in
 `mseccfg`.
 
 [[norm:mseccfg_rlb_op_warl]]
-When `mseccfg.RLB` (Rule Locking Bypass) a WARL field that provides a mechanism
+`mseccfg.RLB` (Rule Locking Bypass) is a WARL field that provides a mechanism
 to temporarily modify *Locked* PMP rules. When `mseccfg.RLB` is 1, locked PMP
-rules may be removed or modified and locked PMP rules may be edited. When
+rules may be removed or modified. When
 `mseccfg.RLB` is 0 and `pmpcfg.L` is 1 in any rule or entry (including disabled
 entries), then `mseccfg.RLB` remains 0 and any further modifications to
 `mseccfg.RLB` are ignored until a *PMP reset*.
@@ -2423,43 +2415,45 @@ The `MML` bit changes the interpretation of the `pmpcfg.L` bit defined in <<pmp-
 until a *PMP reset*.#
 [#norm:mseccfg_mml_set]#When `mseccfg.MML` is set the system's behavior changes in the following way:#
 
-. [#norm:mseccfg_mml_pmpcfg_L_op]#The meaning of `pmpcfg.L` changes:
+. [#norm:mseccfg_mml_pmpcfg_l_op]#The meaning of `pmpcfg.L` changes:
   Instead of marking a rule as *locked* and
   *enforced* in all modes, it now marks a rule as *M-mode-only* when set and
   *S/U-mode-only* when unset. The formerly reserved encoding of `pmpcfg.RW=01`,
   and the encoding `pmpcfg.LRWX=1111`, now encode a *Shared-Region*.#          +
                                                                                +
-  [#norm:mseccfg_mml_M_rule_op]#An _M-mode-only_ rule is *enforced* on Machine mode and *denied* in Supervisor
-  or User mode. It also remains *locked* so that any further modifications to
-  its associated configuration or address registers are ignored until a *PMP
-  reset*, unless `mseccfg.RLB` is set.#                                        +
+  [#norm:mseccfg_mml_m_rule_op]#An _M-mode-only_ rule is *enforced* on accesses whose effective privilege
+  mode is Machine and *denied* to accesses whose effective privilege mode is Supervisor
+  or User. It also remains *locked* so that any further modifications to its
+  associated configuration or address registers are ignored until a *PMP reset*,
+  unless `mseccfg.RLB` is set.#                                                +
                                                                                +
-  [#norm:mseccfg_mml_SorU_rule_op]#An _S/U-mode-only_ rule is *enforced* on Supervisor and User modes and
-  *denied* on Machine mode.#                                                   +
+  [#norm:mseccfg_mml_soru_rule_op]#An _S/U-mode-only_ rule is *enforced* on accesses whose effective privilege
+  mode is Supervisor or User and *denied* to accesses whose effective privilege
+  mode is Machine.#                                                           +
                                                                                +
   [#norm:mseccfg_mml_shared_rule_op]#A _Shared-Region_ rule is *enforced* on all modes, with restrictions depending
   on the `pmpcfg.L` and `pmpcfg.X` bits:#                                      +
                                                                                +
 
-  * [#norm:mseccfg_mml_shared_L0_op]#A _Shared-Region_ rule where `pmpcfg.L` is not set can be used for sharing
+  * [#norm:mseccfg_mml_shared_l0_op]#A _Shared-Region_ rule where `pmpcfg.L` is not set can be used for sharing
     data between M-mode and S/U-mode, so is not executable. M-mode has
     read/write access to that region, and S/U-mode has read access if `pmpcfg.X`
     is not set, or read/write access if `pmpcfg.X` is set.#
 +
-  * [#norm:mseccfg_mml_shared_L1_op]#A _Shared-Region_ rule where `pmpcfg.L` is set can be used for sharing code
+  * [#norm:mseccfg_mml_shared_l1_op]#A _Shared-Region_ rule where `pmpcfg.L` is set can be used for sharing code
     between M-mode and S/U-mode, so is not writable. Both M-mode and S/U-mode
     have execute access on the region, and M-mode also has read access if
     `pmpcfg.X` is set. The rule remains *locked* so that any further
     modifications to its associated configuration or address registers are
     ignored until a *PMP reset*, unless `mseccfg.RLB` is set.#
 +
-  * [#norm:mseccfg_mml_shared_LRWX_1111_op]#The encoding `pmpcfg.LRWX=1111` can be used for sharing data between M-mode
+  * [#norm:mseccfg_mml_shared_lrwx_1111_op]#The encoding `pmpcfg.LRWX=1111` can be used for sharing data between M-mode
     and S/U mode, where both modes only have read-only access to the region. The
     rule remains *locked* so that any further modifications to its associated
     configuration or address registers are ignored until a *PMP reset*, unless
     `mseccfg.RLB` is set.#
 
-. [#norm:mseccfg_mml_X_restrict]#Adding a rule with executable privileges that either is *M-mode-only* or a
+. [#norm:mseccfg_mml_x_restrict]#Adding a rule with executable privileges that either is *M-mode-only* or a
   *locked* *Shared-Region* is not possible and such `pmpcfg` writes are
   ignored, leaving `pmpcfg` unchanged. This restriction can be temporarily
   lifted by setting `mseccfg.RLB`# e.g. during the boot process.
@@ -2469,8 +2463,8 @@ until a *PMP reset*.#
   with executable privileges. Executing code from a region without a matching
   rule or with a matching _S/U-mode-only_ rule is *denied*.#
 
-. If `mseccfg.MML` is not set, the combination of `pmpcfg.RW=01` remains
-  reserved for future standard use.
+. [#norm:pmp_rw01_rsv]#If `mseccfg.MML` is not set, the combination of `pmpcfg.RW=01` remains
+  reserved for future standard use.#
 
 [#norm:mseccfg_pmm_presence_op]#If the Smmpm extension is implemented,
 the `PMM` field enables or disables pointer masking (see <<Zpm>>) for M-mode
@@ -2498,7 +2492,7 @@ bits to avoid any masking logic on the TLB access path.
 
 [#norm:mseccfg_mlpe_presence]#The Zicfilp extension adds the `MLPE` field in `mseccfg`.#
 [#norm:mseccfg_mlpe_set_op]#When `MLPE` field is 1, Zicfilp extension is enabled in M-mode.#
-[#norm:mseccfg_mlpe_clr_op_lead-in]#When the `MLPE` field is 0, the Zicfilp extension is not enabled
+[#norm:mseccfg_mlpe_clr_op_lead_in]#When the `MLPE` field is 0, the Zicfilp extension is not enabled
 in M-mode and the following rules apply to M-mode.#
 
 [[norm:mseccfg_mlpe_clr_op_list]]
@@ -2556,7 +2550,8 @@ and accesses to the RTC will potentially incur the penalty of a
 voltage-level-shifter and clock-domain crossing. It is thus more natural
 to expose `mtime` as a memory-mapped register than as a CSR.
 
-Lower privilege levels do not have their own `timecmp` registers.
+Without the ext:sstc[] extension, lower privilege levels do not have their own
+`timecmp` registers.
 Instead, machine-mode software can implement any number of virtual
 timers on a hart by multiplexing the next timer interrupt into the
 `mtimecmp` register.
@@ -2610,7 +2605,7 @@ and `timeh` eventually, but not necessarily immediately.#
 
 include::images/wavedrom/mm-env-call.edn[]
 
-[[norm:ecall_op2]]
+[[norm:ecall_priv_mode_op]]
 The ECALL instruction is used to make a request to the supporting
 execution environment. When executed in U-mode, S-mode, or M-mode, it
 generates an environment-call-from-U-mode exception,
@@ -2625,7 +2620,7 @@ typical use case for Unix-like operating systems is to delegate to
 S-mode the environment-call-from-U-mode exception but not the others.
 ====
 
-[[norm:ebreak_op2]]
+[[norm:ebreak_debugger_transfer_op]]
 The EBREAK instruction is used by debuggers to cause control to be
 transferred back to a debugging environment.
 Unless overridden by an external debug environment, EBREAK raises
@@ -2658,8 +2653,8 @@ instructions per privilege level, MRET and SRET.
 [#norm:mret_presence]#MRET is always provided.#
 [#norm:sret_presence]#SRET must be provided if supervisor mode is supported, and
 should raise an illegal-instruction exception otherwise.#
-[#norm:sret_ill_inst_exc_rst]#SRET should also raise an illegal-instruction exception when TSR=1
-in `mstatus`, as described in <<virt-control>>.#
+SRET must also raise an illegal-instruction exception when executed in S-mode while TSR=1
+in `mstatus`, as described in <<virt-control>>.
 [#norm:xret_in_higher_mode]#An __x__RET instruction can be executed in privilege mode _x_ or higher,
 where executing a lower-privilege __x__RET instruction will pop the relevant lower-privilege
 interrupt enable and privilege mode stack.#
@@ -2686,11 +2681,11 @@ impossible to single-step through LR/SC sequences using a debugger.
 
 [#norm:wfi_op]#The Wait for Interrupt instruction (WFI) informs the
 implementation that the current hart can be stalled until an interrupt
-might need servicing. Execution of the WFI instruction can also be used
+might need servicing.# Execution of the WFI instruction can also be used
 to inform the hardware platform that suitable interrupts should
-preferentially be routed to this hart.#
+preferentially be routed to this hart.
 [#norm:wfi_all_privileged_modes]#WFI is available in all privileged modes#, and
-[#norm:wfi_opt_U_mode]#optionally available to U-mode.#
+[#norm:wfi_opt_u_mode]#optionally available to U-mode.#
 [#norm:wfi_ill_exc]#This instruction may raise an illegal-instruction exception when TW=1 in `mstatus`, as
 described in <<virt-control>>.#
 
@@ -2699,7 +2694,7 @@ include::images/wavedrom/wfi.edn[]
 
 [#norm:wfi_mepc_val]#If an enabled interrupt is present or later becomes present while the
 hart is stalled, the interrupt trap will be taken on the following
-instruction, i.e., execution resumes in the trap handler and `mepc` = `pc` + 4.#
+instruction.#
 
 [NOTE]
 ====
@@ -2727,7 +2722,7 @@ the hart must resume if a locally enabled interrupt becomes pending,
 even if it has been delegated to a less-privileged mode), but should
 honor the individual interrupt enables (e.g, MTIE) (i.e.,
 implementations should avoid resuming the hart if the interrupt is
-pending but not locally enabled). WFI is also required to resume
+pending but not locally enabled).# [#norm:wfi_resume_any_priv]#WFI is also required to resume
 execution for locally enabled interrupts pending at any privilege level,
 regardless of the global interrupt enable at each privilege level.#
 
@@ -2745,7 +2740,7 @@ before the WFI is executed.
 
 As implementations are free to implement WFI as a NOP, software must
 explicitly check for any relevant pending but disabled interrupts in the
-code following an WFI, and should loop back to the WFI if no suitable
+code following a WFI, and should loop back to the WFI if no suitable
 interrupt was detected. The `mip` or `sip` registers can be interrogated
 to determine the presence of any interrupt in machine or supervisor mode
 respectively.
@@ -2775,16 +2770,16 @@ include::images/bytefield/cust-sys-instr.edn[]
 [[reset]]
 === Reset
 
-[#norm:M-mode_at_rst2]#Upon reset, a hart’s privilege mode is set to M.#
+[#norm:m_mode_priv_at_reset]#Upon reset, a hart’s privilege mode is set to M.#
 [#norm:mstatus_mie_mprv_rst]#The `mstatus` fields MIE and MPRV are reset to 0.#
 [#norm:mstatus_mstatush_mbe_rst]#If little-endian memory accesses are supported, the `mstatus`/`mstatush` field MBE is reset to 0.#
-[#norm:misa_extensions_rst2]#The `misa` register is reset to enable the maximal set of supported
+[#norm:misa_extensions_reset_ref]#The `misa` register is reset to enable the maximal set of supported
 extensions, as described in <<misa>>.#
 [#norm:ld_rsv_rst]#For implementations with the Zalrsc standard extension, there is no valid
 load reservation.#
 [#norm:pc_rst]#The `pc` is set to an implementation-defined reset vector.#
 [#norm:mcause_rst1_val]#The `mcause` register is set to a value indicating the cause of the reset.#
-[#norm:pmp_A_L_rst]#Writable PMP registers’ A and L fields are set to 0, unless
+[#norm:pmp_a_l_rst]#Writable PMP registers’ A and L fields are set to 0, unless
 the platform mandates a different reset value for some PMP registers’ A
 and L fields.#
 [#norm:hgatp_vsatp_mode_rst]#If the hypervisor extension is implemented, the
@@ -2792,7 +2787,7 @@ and L fields.#
 [#norm:mnstatus_nmie_rst]#If the Smrnmi extension is implemented, the `mnstatus`.NMIE field is reset to 0.#
 [#norm:warl_rst]#No *WARL* field contains an illegal value.#
 [#norm:mseccfg_mlpe_rst]#If the Zicfilp extension is implemented, the `mseccfg`.MLPE field is reset to 0.#
-All other hart state is UNSPECIFIED.
+[#norm:rst_other_state_unspec]#All other hart state is UNSPECIFIED.#
 
 [#norm:mseccfg_mml_mmwp_rlb_rst]#The `MML`, `MMWP`, and `RLB` fields of the `mseccfg` register
 are set to 0, unless the platform mandates a different reset value.#
@@ -2814,8 +2809,8 @@ external hard reset, brownout detected, watchdog timer elapse,
 sleep-mode wake-up), which machine-mode software and debuggers may wish
 to distinguish.
 
-To avoid ambiguity, [#norm:mcause_rst_alias_ok]#`mcause` reset values may alias `mcause` values
-following synchronous exceptions#. There should be no ambiguity in this overlap, since on reset
+To avoid ambiguity, `mcause` reset values may alias `mcause` values
+following synchronous exceptions. There should be no ambiguity in this overlap, since on reset
 the `pc` is typically set to a different value than on other traps.
 ====
 
@@ -2826,11 +2821,11 @@ Non-maskable interrupts (NMIs) are only used for hardware error
 conditions, and [#norm:nmi_op]#cause an immediate jump to an implementation-defined NMI
 vector running in M-mode regardless of the state of a hart’s interrupt
 enable bits. The `mepc` register is written with the virtual address of
-the instruction that was interrupted,# and [#norm:nmi_mcause_val1]#`mcause` is set to a value
+the instruction that was interrupted,# and [#norm:nmi_mcause_source]#`mcause` is set to a value
 indicating the source of the NMI.# The NMI can thus overwrite state in an
 active machine-mode interrupt handler.
 
-[#norm:nmi_mcause_val2]#The values written to `mcause` on an NMI are implementation-defined.#
+[#norm:nmi_mcause_impl_def]#The values written to `mcause` on an NMI are implementation-defined.#
 [#norm:nmi_mcause_restrictions]#The high Interrupt bit of `mcause` should be set to indicate
 that this was an interrupt. An Exception Code of 0 is reserved to mean "`unknown
 cause`" and implementations that do not distinguish sources of NMIs via
@@ -2888,16 +2883,16 @@ For RISC-V, we separate out specification and checking of PMAs into a
 separate hardware structure, the _PMA checker_. In many cases, the
 attributes are known at system design time for each physical address
 region, and can be hardwired into the PMA checker.
-[#norm:pma_rtcfg_mmr]#Where the attributes are run-time configurable,
+Where the attributes are run-time configurable,
 platform-specific memory-mapped control
-registers can be provided# to specify these attributes at a granularity
+registers can be provided to specify these attributes at a granularity
 appropriate to each region on the platform (e.g., for an on-chip SRAM
 that can be flexibly divided between cacheable and uncacheable uses).
 [#norm:pma_chk_paddr]#PMAs are checked for any access to physical memory, including accesses
 that have undergone virtual to physical memory translation.# To aid in
-system debugging, [#norm:pma_precise_recom]#we strongly recommend that, where possible, RISC-V
+system debugging, we strongly recommend that, where possible, RISC-V
 processors precisely trap physical memory accesses that fail PMA checks.
-Precisely trapped PMA violations manifest as instruction, load, or store
+[#norm:pma_precise_recom]#Precisely trapped PMA violations manifest as instruction, load, or store
 access-fault exceptions, distinct from virtual-memory page-fault exceptions.#
 [#norm:pma_imprecise_ok]#Precise PMA traps might not always be possible, for example,
 when probing a legacy bus architecture that uses access failures as part
@@ -2963,9 +2958,9 @@ memory regions.
 
 ***
 
-In some cases, [#norm:pma_mm_mandatory_sz]#the design of a processor or device accessing main memory
+In some cases, the design of a processor or device accessing main memory
 might support other widths, but must be able to function with the types
-supported by the main memory.#
+supported by the main memory.
 ====
 
 [#norm:pma_io_rwx_per_sz]#I/O regions can specify which combinations of read, write, or execute
@@ -2989,8 +2984,8 @@ categories: _LR/SC_ and _AMOs_.
 
 [NOTE]
 ====
-[#norm:pma_cache_mm_all_atomics]#Some platforms might mandate that all of cacheable main memory support
-all atomic operations# required by the attached processors.
+Some platforms might mandate that all of cacheable main memory support
+all atomic operations required by the attached processors.
 ====
 
 [[sec:amo-pma]]
@@ -3028,29 +3023,29 @@ We recommend providing at least AMOLogical support for I/O regions where
 possible.
 ====
 
-[#norm:pma_amo_zacas_levels1]#The Zacas extension defines three additional levels of support: AMOCASW,
+[#norm:pma_amo_Zacas_levels1]#The Zacas extension defines three additional levels of support: AMOCASW,
 AMOCASD, and AMOCASQ.#
 
-[#norm:pma_amo_zacas_levels2]#AMOCASW indicates that in addition to instructions indicated by AMOArithmetic-level support, the `AMOCAS.W` instruction is supported. AMOCASD indicates that
+[#norm:pma_amo_Zacas_levels2]#AMOCASW indicates that in addition to instructions indicated by AMOArithmetic-level support, the `AMOCAS.W` instruction is supported. AMOCASD indicates that
 in addition to instructions indicated by AMOCASW-level support, the `AMOCAS.D`
 instruction is supported. AMOCASQ indicates that in addition to instructions
 indicated by AMOCASD-level support, the `AMOCAS.Q` instruction is supported.#
 
 [NOTE]
 ====
-[#norm:pma_amo_zacas_req_arith]#`AMOCASW/D/Q` require AMOArithmetic-level support as the `AMOCAS.W/D/Q`
-instructions require ability to perform an arithmetic comparison and a swap operation.#
+`AMOCASW/D/Q` require AMOArithmetic-level support as the `AMOCAS.W/D/Q`
+instructions require ability to perform an arithmetic comparison and a swap operation.
 ====
 
-[#norm:pma_amo_zabha_req]#The AMOs specified by the Zabha extension require the same level of support as
+[#norm:pma_amo_Zabha_req]#The AMOs specified by the Zabha extension require the same level of support as
 the corresponding instructions in the Zaamo standard extension or the Zacas extension.#
 
-[#norm:ziccamoa_pma_amo_req]#The ext:ziccamoa[] extension requires
-AMOArithmetic-level support to main memory regions with both the coherence and
+[#norm:Ziccamoa_pma_amo_req]#The ext:ziccamoa[] extension requires
+AMOArithmetic-level support in main memory regions with both the coherence and
 cacheability PMAs.#
 
-[#norm:ziccamoc_pma_amo_req]#The ext:ziccamoc[] extension requires AMOCASQ-level
-support to main memory regions with both the coherence and cacheability PMAs.#
+[#norm:Ziccamoc_pma_amo_req]#The ext:ziccamoc[] extension requires AMOCASQ-level
+support in main memory regions with both the coherence and cacheability PMAs.#
 
 ===== Reservability PMA
 
@@ -3077,8 +3072,8 @@ should provide alternative fall-back mechanisms used when lack of
 progress is detected.
 ====
 
-[#norm:ziccrse_pma_rsrv_req]#The ext:ziccrse[] extension requires RsrvEventual
-support to main memory regions with both the coherence and cacheability PMAs.#
+[#norm:Ziccrse_pma_rsrv_req]#The ext:ziccrse[] extension requires RsrvEventual
+support in main memory regions with both the coherence and cacheability PMAs.#
 
 [[sec:misaligned-atomicity-granule]]
 ==== Misaligned Atomicity Granule PMA
@@ -3091,9 +3086,13 @@ a naturally aligned power-of-two number of bytes.
 Specific supported values for this PMA are represented by MAG__NN__, e.g.,
 MAG16 indicates the misaligned atomicity granule is at least 16 bytes.
 
-[#norm:pma_mag_insts]#The misaligned atomicity granule PMA applies only to AMOs, loads and stores
-defined in the base ISAs, and loads and stores of no more than XLEN bits
-defined in the F, D, and Q extensions, and compressed encodings thereof.#
+[#norm:pma_mag_insts]#The misaligned atomicity granule PMA applies only to
+AMOs defined in the ext:zaamo[], ext:zabha[], and ext:zacas[] extensions;
+loads and stores
+defined in the base ISAs; loads and stores of no more than XLEN bits
+defined in the ext:f[], ext:d[], and ext:q[] extensions; the load-acquire and
+store-release instructions defined in the ext:zalasr[] extension; and compressed
+encodings of the foregoing loads and stores.#
 For an instruction in that set, [#norm:pma_mag_op_within]#if all accessed bytes lie within the same
 misaligned atomicity granule, the instruction will not raise an exception for
 reasons of address alignment, and the instruction will give rise to only one
@@ -3109,14 +3108,14 @@ is raised, or the access proceeds but is not guaranteed to be atomic.#
 address-misaligned exceptions for some misaligned accesses, indicating the
 instruction should not be emulated by a trap handler.#
 
-NOTE: [#norm:pma_mag_op_rsrv]#LR/SC instructions are unaffected by this PMA and so always raise an
-exception when misaligned.#
-[#norm:pma_mag_op_vec]#Vector memory accesses are also unaffected, so might execute non-atomically even
-when contained within a misaligned atomicity granule.#
-[#norm:pma_mag_op_implicit]#Implicit accesses are similarly unaffected by this PMA.#
+NOTE: LR/SC instructions are unaffected by this PMA and so always raise an
+exception when misaligned.
+Vector memory accesses are also unaffected, so might execute non-atomically even
+when contained within a misaligned atomicity granule.
+Implicit accesses are similarly unaffected by this PMA.
 
-[#norm:zama16b_pma_mag_req]#The Zama16b extension requires MAG16 support to main
-memory regions.#
+[#norm:Zama16b_pma_mag_req]#The Zama16b extension requires MAG16 support in main
+memory regions with both the coherence and cacheability PMAs.#
 
 [[sec:memory-ordering-pmas]]
 ==== Memory-Ordering PMAs
@@ -3252,12 +3251,12 @@ be satisfied by the memory itself, not by any caches.#
 
 [NOTE]
 ====
-[#norm:uncached_ignores_cached]#For implementations with a cacheability-control mechanism, the situation
+For implementations with a cacheability-control mechanism, the situation
 may arise that a program uncacheably accesses a memory location that is
 currently cache-resident. In this situation, the cached copy must be
 ignored. This constraint is necessary to prevent more-privileged modes’
 speculative cache refills from affecting the behavior of less-privileged
-modes’ uncacheable accesses.#
+modes’ uncacheable accesses.
 ====
 
 ==== Idempotency PMAs
@@ -3265,9 +3264,9 @@ modes’ uncacheable accesses.#
 Idempotency PMAs describe whether reads and writes to an address region
 are idempotent. [#norm:pma_idp_mm]#Main memory regions are assumed to be idempotent.#
 For I/O regions, idempotency on reads and writes can be specified separately
-(e.g., reads are idempotent but writes are not). If accesses are
+(e.g., reads are idempotent but writes are not). [#norm:pma_idp_no_spec]#If accesses are
 non-idempotent, i.e., there is potentially a side effect on any read or
-write access, then speculative or redundant accesses must be avoided.
+write access, then speculative or redundant accesses must be avoided.#
 
 For the purposes of defining the idempotency PMAs, changes in observed
 memory ordering created by redundant accesses are not considered a side
@@ -3275,14 +3274,14 @@ effect.
 
 [NOTE]
 ====
-While [#norm:pma_idp_no_spec]#hardware should always be designed to avoid speculative or
-redundant accesses to memory regions marked as non-idempotent#, it is
+While hardware should always be designed to avoid speculative or
+redundant accesses to memory regions marked as non-idempotent, it is
 also necessary to ensure software or compiler optimizations do not
 generate spurious accesses to non-idempotent memory regions.
 
-[#norm:pma_idp_misaligned_exc]#Non-idempotent regions might not support misaligned accesses. Misaligned
+Non-idempotent regions might not support misaligned accesses. Misaligned
 accesses to such regions should raise access-fault exceptions rather
-than address-misaligned exceptions#, indicating that software should not
+than address-misaligned exceptions, indicating that software should not
 emulate the misaligned access using multiple smaller accesses, which
 could cause unexpected side effects.
 ====
@@ -3418,25 +3417,28 @@ include::images/bytefield/pmpcfg.edn[]
 
 [#norm:pmp_exec_fault]#Attempting to fetch an instruction from a PMP region that does not have
 execute permissions raises an instruction access-fault exception.#
-[#norm:pmp_load_fault]#Attempting to execute a load, load-reserved, or cache-block management instruction which accesses
+[#norm:pmp_load_fault]#Attempting to execute a load or load-reserved instruction that accesses
 a physical address within a PMP region without read permissions raises a
 load access-fault exception.# [#norm:pmp_store_fault]#Attempting to execute a store,
-store-conditional, AMO, or cache-block zero instruction which accesses a physical address
+store-conditional, AMO, or cache-block zero instruction that accesses a physical address
 within a PMP region without write permissions raises a store
 access-fault exception.#
+[#norm:pmp_cbm_fault]#The permissions required for a cache-block management instruction to access
+a PMP region are defined in <<cmo>>; when such access is not permitted, the instruction raises a
+store access-fault exception.#
 
 ===== Address Matching
 
 [#norm:pmp_a_field_encoding]#The A field in a PMP entry's configuration register encodes the
 address-matching mode of the associated PMP address register. The
-encoding of this field is shown in <<pmpcfg-a>>.#
+encoding of this field is shown in <<norm:pmpcfg_a_enc>>.#
 [#norm:pmp_a_field_off]#When A=0, this PMP entry is disabled and matches no addresses.# Two other
 address-matching modes are supported: [#norm:pmp_a_field_napot_na4]#naturally aligned power-of-2
 regions (NAPOT), including the special case of naturally aligned
 four-byte regions (NA4);# and the top boundary of an arbitrary range
 (TOR). These modes support four-byte granularity.
 
-[[pmpcfg-a]]
+[[norm:pmpcfg_a_enc]]
 .Encoding of A field in PMP configuration registers.
 [%autowidth,float="center",align="center",cols=">,^,<",options="header"]
 |===
@@ -3458,9 +3460,9 @@ bytes
 
 [#norm:pmp_napot_encoding_low_bits]#NAPOT ranges make use of the low-order bits of the associated address
 register to encode the size of the range, as shown in
-<<pmpcfg-napot>>.#
+<<norm:pmpaddr_napot_enc>>.#
 
-[[pmpcfg-napot]]
+[[norm:pmpaddr_napot_enc]]
 .`NAPOT` range encoding in PMP address and configuration registers.
 [%autowidth,float="center",align="center",cols="^,^,<",options="header"]
 |===
@@ -3502,7 +3504,7 @@ any address `y<pmpaddr~0~`.#
 
 [NOTE]
 ====
-If  `pmpaddr~i-1~{ge}``pmpaddr~i~``` and `pmpcfg~i~.A`=TOR, then PMP entry _i_ matches no addresses.
+If `pmpaddr~i-1~{ge}``pmpaddr~i~``` and `pmpcfg~i~.A`=TOR, then PMP entry _i_ matches no addresses.
 ====
 
 [NOTE]
@@ -3544,7 +3546,7 @@ Software may determine the PMP granularity by writing zero to `pmp0cfg`, then wr
 
 [#norm:pmp_l_bit_function]#The L bit indicates that the PMP entry is locked, i.e., writes to the
 configuration register and associated address registers are ignored.#
-Locked PMP entries remain locked until the hart is reset. [#norm:pmp_l_bit_write_protection]#If PMP entry
+[#norm:pmp_locked_until_reset]#Locked PMP entries remain locked until the hart is reset.# [#norm:pmp_l_bit_write_protection]#If PMP entry
 _i_ is locked, writes to ``pmp``__i__``cfg`` and ``pmpaddr``__i__ are ignored. Additionally, if PMP
 entry _i_ is locked and ``pmp``__i__``cfg.A`` is set
 to TOR, writes to ``pmpaddr``__i__-1 are ignored.#
@@ -3559,8 +3561,7 @@ OFF.
 R/W/X permissions are additionally enforced on M-mode accesses.
 When the L bit is
 set, these permissions are enforced for all privilege modes. When the L
-bit is clear, any M-mode access matching the PMP entry will succeed; the
-R/W/X permissions apply only to S and U modes.#
+bit is clear, the R/W/X permissions apply only to S and U modes.#
 
 ===== Priority and Matching Logic
 
@@ -3589,9 +3590,9 @@ Otherwise, if the L bit is set or the privilege mode of the access is S
 or U, then the operation succeeds only if the R, W, or X bit corresponding
 to the access type is set.#
 
-[#norm:pmp_no_entry_match]#If no PMP entry matches an M-mode memory operation, the operation succeeds.
-If no PMP entry matches an S-mode or U-mode memory operation, but at least
-one PMP entry is implemented, the operation fails.#
+[#norm:pmp_no_entry_match]#If no PMP entry matches any byte of an M-mode memory operation, the operation succeeds.
+If no PMP entry matches any byte of an S-mode or U-mode memory operation, the operation
+fails if at least one PMP entry is implemented and succeeds otherwise.#
 
 [NOTE]
 ====
