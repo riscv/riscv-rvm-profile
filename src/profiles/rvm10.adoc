@@ -112,7 +112,7 @@ or with double-precision values held in integer registers.  They are
 listed as development options because they are expected to become
 mandatory in a later RVM profile.
 
-- ext:zibi[] Branch with immediate.
+- extlink:zibi[] Branch with immediate.
 
 NOTE: ext:zibi[] is listed as a development option because it is
 expected to become mandatory in a later RVM profile.
@@ -323,7 +323,7 @@ specification can require it.
 
 - <<Sscofpmf,**Sscofpmf**>> Count overflow and mode-based filtering.
 
-- <<ssdbltrp,**Ssdbltrp**>> Double trap.
+- extlink:ssdbltrp[] Double trap.
 
 - *Sdtrig* Debug triggers.
 
