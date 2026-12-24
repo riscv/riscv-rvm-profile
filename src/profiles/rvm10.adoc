@@ -181,12 +181,18 @@ store of zeroes to the block.
 - extlink:zic64b[] Cache blocks must be 64 bytes in size, naturally
   aligned in the address space.
 
+- ext:zic32b[] Cache blocks must be 32 bytes in size, naturally
+  aligned in the address space.
+
+NOTE: ext:zic32b[] is a new extension name defined by this profile.
+It is the 32-byte counterpart of ext:zic64b[].
+
 NOTE: The cache-block operations are expansion options because many
 microcontrollers in the target range have no data cache.  The
 microcontroller subsystem specification makes them mandatory in
 configurations with caches and fixes the cache-block size per
-configuration at 32 or 64 bytes.  ext:zic64b[] names the 64-byte
-case.  The 32-byte case has no named extension yet.
+configuration at 32 or 64 bytes.  ext:zic64b[] and ext:zic32b[]
+name the two cases.  An implementation cannot provide both.
 
 ===== Transitory Options
 
